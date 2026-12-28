@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // App module uses Kotlin DSL only (this file). There is no Groovy `android/app/build.gradle`.
 // Release shrinking and ABI filters are configured below (Groovy equivalents noted in comments).
 plugins {
@@ -5,6 +7,13 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Release signing: android/key.properties (never committed). See README.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
 android {
@@ -23,8 +32,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.bio_cyber_os"
+        // Permanent once published on Google Play.
+        applicationId = "com.biocyber.os"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -39,13 +48,25 @@ android {
         }
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     // Release shrinking (Groovy equivalent: minifyEnabled true, shrinkResources true,
     // proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro').
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without key.properties fall back to the debug key, so local
+            // release builds still work. Google Play rejects such builds.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             // Groovy equivalent: crunchPngs true (AGP still exposes isCrunchPngs on release).

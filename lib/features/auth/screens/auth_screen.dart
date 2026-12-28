@@ -8,7 +8,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../app_shell.dart';
 import '../../../core/security/auth_credentials_vault.dart';
 import '../../../core/security/biometric_auth_service.dart';
-import '../../../core/security/session_vault.dart';
 import '../../../core/settings/profile_settings.dart';
 import '../../../core/theme/app_colors.dart';
 import 'forgot_password_screen.dart';
@@ -28,15 +27,10 @@ class _AuthScreenState extends State<AuthScreen>
   final _confirmPassword = TextEditingController();
   bool _isLogin = true;
   bool _busy = false;
-  /// Null until first probe of [AuthCredentialsVault] finishes.
-  bool? _vaultHasCredentials;
-  /// From [AuthCredentialsVault.debugSavedEmailCharLength]; drives gold UI when > 0.
-  int? _vaultSavedEmailLength;
-  /// True when `cyber_vault.json` exists (Android) or non-Android vault has creds.
+  /// Biometrics are switched on in settings.
+  bool _biometricEnabled = false;
+  /// Biometrics are on and credentials are stored, so quick sign-in works.
   bool _biometricLinked = false;
-
-  Timer? _vaultPollTimer;
-  int _vaultPollAttempt = 0;
 
   late final AnimationController _bioBreath;
 
@@ -47,185 +41,49 @@ class _AuthScreenState extends State<AuthScreen>
       vsync: this,
       duration: const Duration(milliseconds: 2200),
     )..repeat(reverse: true);
-    // ignore: avoid_print
-    print('DEBUG: AuthScreen initState — scheduling vault probe');
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_startVaultProbeAfterNavigationSettled());
-    });
-  }
-
-  Future<void> _startVaultProbeAfterNavigationSettled() async {
-    await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
-    final linkedEarly = await AuthCredentialsVault.isBiometricVaultLinked();
-    if (mounted) {
-      setState(() {
-        _biometricLinked = linkedEarly;
-        if (linkedEarly) _vaultHasCredentials = true;
-      });
-    }
-    unawaited(AuthCredentialsVault.logPhysicalVaultForAuthScreen());
     unawaited(_checkVault());
-    _vaultPollAttempt = 0;
-    _vaultPollTimer?.cancel();
-    _vaultPollTimer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
-      _vaultPollAttempt++;
-      final i = _vaultPollAttempt;
-      unawaited(() async {
-        final linked = await AuthCredentialsVault.isBiometricVaultLinked();
-        final result = await AuthCredentialsVault.hasSavedCredentials();
-        if (!mounted) return;
-        // ignore: avoid_print
-        print('DEBUG: [POLLING] Attempt $i - Vault found: $result');
-        setState(() {
-          _biometricLinked = linked;
-          if (linked || result) _vaultHasCredentials = true;
-        });
-        if (result) {
-          t.cancel();
-          _vaultPollTimer = null;
-          final len = await AuthCredentialsVault.debugSavedEmailCharLength();
-          if (!mounted) return;
-          setState(() => _vaultSavedEmailLength = len);
-          return;
-        }
-        if (linked) {
-          t.cancel();
-          _vaultPollTimer = null;
-          return;
-        }
-        if (i >= 5) {
-          t.cancel();
-          _vaultPollTimer = null;
-        }
-      }());
-    });
   }
 
-  void _debugLogVaultEmptyV4() {
-    // ignore: avoid_print
-    print('DEBUG: Vault is empty for namespace v4');
-  }
-
-  /// Reads vault presence. Never clears the vault here — only explicit sign-out may delete.
-  Future<bool> _probeVaultHasSavedCredentials() async {
-    try {
-      return await AuthCredentialsVault.hasSavedCredentials();
-    } catch (e) {
-      debugPrint('DEBUG: Vault Error: $e');
-      return false;
-    }
-  }
-
-  /// One vault read + critical log; avoids double-read when possible.
-  Future<({bool hasCreds, int? emailLen, bool hasEmail})>
-  _readVaultSnapshotForProbe() async {
-    try {
-      final r = await AuthCredentialsVault.readCredentials();
-      final email = r.email;
-      // ignore: avoid_print
-      print('DEBUG: [CRITICAL] Vault Read Test - Email length: ${email?.length}');
-      final hasEmail = (email ?? '').trim().isNotEmpty;
-      final hasCreds =
-          hasEmail && (r.password ?? '').isNotEmpty;
-      if (AuthCredentialsVault.usesManualPreferencesVault) {
-        // ignore: avoid_print
-        print(
-          'DEBUG: [FILE VAULT] Parsed credentials present: $hasCreds',
-        );
-      }
-      return (hasCreds: hasCreds, emailLen: email?.length, hasEmail: hasEmail);
-    } catch (e) {
-      debugPrint('DEBUG: [CRITICAL] Vault Read Test - Email length: null ($e)');
-      try {
-        final hasCreds = await _probeVaultHasSavedCredentials();
-        final emailLen = await AuthCredentialsVault.debugSavedEmailCharLength();
-        // ignore: avoid_print
-        print('DEBUG: [CRITICAL] Vault Read Test - Email length: $emailLen');
-        final hasEmail = (emailLen ?? 0) > 0;
-        if (AuthCredentialsVault.usesManualPreferencesVault) {
-          // ignore: avoid_print
-          print(
-            'DEBUG: [FILE VAULT] Parsed credentials present: $hasCreds',
-          );
-        }
-        return (hasCreds: hasCreds, emailLen: emailLen, hasEmail: hasEmail);
-      } catch (e2) {
-        debugPrint('DEBUG: Vault Error: $e2');
-        return (hasCreds: false, emailLen: null, hasEmail: false);
-      }
-    }
-  }
-
-  /// Polls vault + biometric setting; updates UI as soon as vault data appears.
   Future<void> _checkVault() async {
-    final linked = await AuthCredentialsVault.isBiometricVaultLinked();
-    final snap = await _readVaultSnapshotForProbe();
-    final hasCreds = snap.hasCreds;
-    final emailLen = snap.emailLen;
-    final hasEmail = snap.hasEmail;
-    if ((hasEmail || linked) && mounted) {
-      setState(() {
-        _biometricLinked = linked;
-        _vaultHasCredentials = true;
-        _vaultSavedEmailLength = emailLen;
-      });
+    var enabled = false;
+    var linked = false;
+    try {
+      enabled = await BiometricAuthService.isEnabled();
+      linked = enabled && await AuthCredentialsVault.hasSavedCredentials();
+    } catch (e) {
+      debugPrint('Credential vault check failed: $e');
     }
-    final bioOn = await BiometricAuthService.isEnabled();
-    // ignore: avoid_print
-    print("DEBUG: Vault has credentials: $hasCreds");
-    // ignore: avoid_print
-    print(
-      'DEBUG: BiometricAuthService.isEnabled: $bioOn '
-      '(biometric row gold state follows vault data, not this flag)',
-    );
     if (!mounted) return;
     setState(() {
+      _biometricEnabled = enabled;
       _biometricLinked = linked;
-      _vaultHasCredentials = hasEmail || linked;
-      _vaultSavedEmailLength = emailLen;
     });
-    if (!hasCreds) _debugLogVaultEmptyV4();
   }
 
+  /// Best effort: a storage failure must not turn a successful sign-in into an error.
   Future<void> _saveCredentials(String email, String password) async {
-    await AuthCredentialsVault.saveCredentials(email, password);
-    final snap = await _readVaultSnapshotForProbe();
-    final verified = snap.hasCreds;
-    final emailLen = snap.emailLen;
-    // ignore: avoid_print
-    print('DEBUG: Hard-verifying vault after save: $verified');
-    if (!mounted) return;
-    final linkedAfterSave =
-        await AuthCredentialsVault.isBiometricVaultLinked();
-    setState(() {
-      _biometricLinked = linkedAfterSave;
-      _vaultHasCredentials = snap.hasEmail || linkedAfterSave;
-      _vaultSavedEmailLength = emailLen;
-    });
-    if (!verified) _debugLogVaultEmptyV4();
+    try {
+      await AuthCredentialsVault.saveIfEnabled(email, password);
+    } catch (e) {
+      debugPrint('Saving credentials failed: $e');
+    }
   }
 
   static const _kLinkBiometricsSnack =
       'Please login manually once to link biometrics.';
+  static const _kEnableBiometricsSnack =
+      'To sign in with biometrics, turn them on in Settings, then login manually once.';
   static const _kSecurityKeyExpiredSnack =
       'Security key expired. Please login manually once to refresh.';
 
-  /// Fingerprint row: when vault file (or saved creds) exists, go straight to auth.
   Future<void> _onBiometricButtonPressed() async {
     if (_busy || !mounted) return;
-    final linked = await AuthCredentialsVault.isBiometricVaultLinked();
+    await _checkVault();
     if (!mounted) return;
-    setState(() {
-      _biometricLinked = linked;
-      if (linked) _vaultHasCredentials = true;
-    });
-    if (!linked) {
-      _showGoldSnack(_kLinkBiometricsSnack);
+    if (!_biometricLinked) {
+      _showGoldSnack(
+        _biometricEnabled ? _kLinkBiometricsSnack : _kEnableBiometricsSnack,
+      );
       return;
     }
     try {
@@ -292,28 +150,7 @@ class _AuthScreenState extends State<AuthScreen>
       // Gold spinner while Supabase runs (after biometric sheet closes).
       setState(() => _busy = true);
       try {
-        final ({String? email, String? password}) creds;
-        try {
-          creds = await AuthCredentialsVault.readCredentials();
-        } catch (e, st) {
-          debugPrint('DEBUG: readCredentials failed: $e $st');
-          if (!mounted) return;
-          final filePresent =
-              await AuthCredentialsVault.physicalVaultFileExists();
-          if (!mounted) return;
-          if (filePresent) {
-            _showGoldSnack(_kSecurityKeyExpiredSnack);
-          } else {
-            setState(() {
-              _vaultHasCredentials = false;
-              _vaultSavedEmailLength = null;
-              _biometricLinked = false;
-            });
-            _debugLogVaultEmptyV4();
-            _showGoldSnack(_kLinkBiometricsSnack);
-          }
-          return;
-        }
+        final creds = await AuthCredentialsVault.read();
         final email = creds.email?.trim() ?? '';
         final password = creds.password ?? '';
         if (email.isEmpty || password.isEmpty) {
@@ -321,20 +158,8 @@ class _AuthScreenState extends State<AuthScreen>
             'DEBUG: AuthScreen._biometricLoginFromVault: vault empty after biometric OK',
           );
           if (!mounted) return;
-          final filePresent =
-              await AuthCredentialsVault.physicalVaultFileExists();
-          if (!mounted) return;
-          if (filePresent) {
-            _showGoldSnack(_kSecurityKeyExpiredSnack);
-          } else {
-            setState(() {
-              _vaultHasCredentials = false;
-              _vaultSavedEmailLength = null;
-              _biometricLinked = false;
-            });
-            _debugLogVaultEmptyV4();
-            _showGoldSnack(_kLinkBiometricsSnack);
-          }
+          setState(() => _biometricLinked = false);
+          _showGoldSnack(_kSecurityKeyExpiredSnack);
           return;
         }
 
@@ -356,8 +181,6 @@ class _AuthScreenState extends State<AuthScreen>
           return;
         }
 
-        await SessionVault.saveRefreshToken(session.refreshToken);
-        await SessionVault.saveFromCurrentSession();
         await ProfileSettings.ensureRemoteProfileRow();
         await _saveCredentials(email, password);
         if (!mounted) return;
@@ -429,7 +252,6 @@ class _AuthScreenState extends State<AuthScreen>
   @override
   void dispose() {
     _bioBreath.dispose();
-    _vaultPollTimer?.cancel();
     _username.dispose();
     _email.dispose();
     _password.dispose();
@@ -489,15 +311,8 @@ class _AuthScreenState extends State<AuthScreen>
           _showError('Sign-in did not return a valid session. Try again.');
           return;
         }
-        await SessionVault.saveRefreshToken(session.refreshToken);
-        await SessionVault.saveFromCurrentSession(); // fallback
         await ProfileSettings.ensureRemoteProfileRow();
         await _saveCredentials(email, password);
-        // ignore: avoid_print
-        print('DEBUG: Vault updated after successful manual login (email len=${email.length})');
-        final hasStored = await SessionVault.hasRefreshToken();
-        // ignore: avoid_print
-        print('DEBUG: After manual login, stored refresh token: $hasStored');
         if (!mounted) return;
         _goToApp();
       } else {
@@ -524,12 +339,8 @@ class _AuthScreenState extends State<AuthScreen>
           );
           return;
         }
-        await SessionVault.saveRefreshToken(session.refreshToken);
-        await SessionVault.saveFromCurrentSession();
         await ProfileSettings.ensureRemoteProfileRow();
         await _saveCredentials(email, password);
-        // ignore: avoid_print
-        print('DEBUG: Vault updated after successful sign-up with session');
         if (!mounted) return;
         _goToApp();
       }
@@ -587,11 +398,7 @@ class _AuthScreenState extends State<AuthScreen>
   Widget _buildBiometricSignInRow() {
     const gold = AppColors.cyberGold;
     final muted = AppColors.cyberGold.withValues(alpha: 0.38);
-    final hasCreds = _vaultHasCredentials == true;
-    final emailLenPositive = (_vaultSavedEmailLength ?? 0) > 0;
-    // Gold when parsed creds, email length, or physical file vault is present.
-    final looksEnabled =
-        hasCreds || emailLenPositive || _biometricLinked;
+    final looksEnabled = _biometricLinked;
     final canTap = !_busy;
 
     final icon = ScaleTransition(
@@ -632,15 +439,14 @@ class _AuthScreenState extends State<AuthScreen>
       mainAxisSize: MainAxisSize.min,
       children: [
         button,
-        // Hidden as soon as file vault is linked or creds/email are known.
         Visibility(
-          visible: !_biometricLinked &&
-              _vaultHasCredentials != true &&
-              (_vaultSavedEmailLength ?? 0) == 0,
+          visible: !_biometricLinked,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
             child: Text(
-              _kLinkBiometricsSnack,
+              _biometricEnabled
+                  ? _kLinkBiometricsSnack
+                  : _kEnableBiometricsSnack,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.cyberGold.withValues(alpha: 0.82),

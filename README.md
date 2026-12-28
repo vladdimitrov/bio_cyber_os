@@ -1,17 +1,54 @@
-# bio_cyber_os
+# Bio-Cyber OS
 
-A new Flutter project.
+Flutter приложение за следене на хранене, добавки, лекарства и симптоми.
+Данните се пазят в Supabase. Интерфейсът е на български и английски.
 
-## Getting Started
+## Стартиране
 
-This project is a starting point for a Flutter application.
+```
+flutter pub get
+flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+```
 
-A few resources to get you started if this is your first Flutter project:
+Във VS Code стойностите идват от `.vscode/launch.json`. Използвайте само
+публичния (publishable/anon) ключ, никога `service_role`.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Проверки
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```
+flutter analyze
+flutter test
+```
+
+`supabase/checks/rls_check.sql` показва дали таблиците са защитени с Row Level
+Security. Пуска се в Supabase → SQL Editor и само чете.
+
+## Release версия за Android
+
+1. Създайте ключ (еднократно) и го пазете с резервно копие извън проекта:
+
+   ```
+   keytool -genkeypair -v -keystore C:\keys\biocyber.jks -keyalg RSA -keysize 2048 -validity 10000 -alias biocyber
+   ```
+
+2. Създайте `android/key.properties` (файлът е в `.gitignore`):
+
+   ```
+   storeFile=C:/keys/biocyber.jks
+   storePassword=...
+   keyAlias=biocyber
+   keyPassword=...
+   ```
+
+3. За APK: `pwsh -File tool/build_release_apk.ps1`. Google Play изисква App
+   Bundle: `flutter build appbundle --release` със същите `--dart-define`.
+
+Без `key.properties` версията се подписва с debug ключ и Google Play я отказва.
+
+## Правила в кода
+
+- **Дати:** филтрирайте по ден само с `supabaseLocalDayUtcBounds`; денят е по
+  местното време на устройството, не по UTC.
+- **Парола:** пази се само в `FlutterSecureStorage` и само при включена биометрия.
+- **Напомняния:** на Android минават през `AndroidAlarmManager` и се
+  възстановяват след рестарт.

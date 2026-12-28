@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/security/auth_credentials_vault.dart';
 import 'auth_screen.dart';
 
 class UpdatePasswordScreen extends StatefulWidget {
@@ -59,6 +60,12 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
       await Supabase.instance.client.auth.updateUser(
         UserAttributes(password: p),
       );
+      // The stored password is now stale; the next manual login saves the new one.
+      try {
+        await AuthCredentialsVault.clear();
+      } catch (e) {
+        debugPrint('Clearing stored credentials failed: $e');
+      }
       if (!mounted) return;
       _showSnack('Password updated. Please log in.', color: Colors.green);
       await Future<void>.delayed(const Duration(milliseconds: 400));

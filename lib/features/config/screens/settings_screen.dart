@@ -7,9 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
 
-import '../../../core/debug/agent_debug_log.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../../core/notifications/vitality_notification_copy.dart';
+import '../../../core/security/auth_credentials_vault.dart';
 import '../../../core/security/biometric_auth_service.dart';
 import '../../../core/settings/locale_settings.dart';
 import '../../../core/settings/measurement_settings.dart';
@@ -134,22 +134,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _lastSavedWeightKgRaw = wRaw;
       _lastSavedAgeRaw = aRaw;
 
-      // #region agent log
-      AgentDebugLog.log(
-        runId: 'pre-fix',
-        hypothesisId: 'H1',
-        location: 'lib/features/config/screens/settings_screen.dart:_saveProfileLocal',
-        message: 'Profile saved locally (best-effort)',
-        data: {
-          'height_raw': _heightCmController.text.trim(),
-          'weight_raw': _weightKgController.text.trim(),
-          'age_raw': _ageController.text.trim(),
-          'height_cm': hCm,
-          'weight_kg': wKg,
-          'age': age,
-        },
-      );
-      // #endregion
     } catch (_) {}
   }
 
@@ -240,12 +224,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _bootstrapScreen() async {
     setState(() => _loading = true);
-    // ignore: avoid_print
-    print('DEBUG: Settings bootstrap - loading from SharedPreferences...');
+    debugPrint('DEBUG: Settings bootstrap - loading from SharedPreferences...');
     await _loadProfileFromPrefs();
     final uid = _client.auth.currentUser?.id;
-    // ignore: avoid_print
-    print('DEBUG: Settings bootstrap - user_id: $uid');
+    debugPrint('DEBUG: Settings bootstrap - user_id: $uid');
     await Future.wait([
       if (uid != null) _hydrateProfileFromSupabase(),
       _loadTargetsForUser(uid),
@@ -265,8 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           .eq('id', uid)
           .maybeSingle();
       if (!mounted || row == null) return;
-      // ignore: avoid_print
-      print('DEBUG: Settings hydrate - Supabase profile row: $row');
+      debugPrint('DEBUG: Settings hydrate - Supabase profile row: $row');
 
       final h = row['height_cm'];
       final w = row['weight_kg'];
@@ -324,10 +305,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _notificationsEnabled = NotificationSettings.enabled.value;
         });
       }
-      // ignore: avoid_print
-      print('DEBUG: Local Language saved: $lang');
-      // ignore: avoid_print
-      print('DEBUG: Notifications Switch state: $notif');
+      debugPrint('DEBUG: Local Language saved: $lang');
+      debugPrint('DEBUG: Notifications Switch state: $notif');
 
       if (mounted) setState(() {});
     } catch (_) {}
@@ -337,29 +316,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) {
       if (debug) {
-        // ignore: avoid_print
-        print('DEBUG: Supabase update aborted: user_id is null (logged out?)');
+        debugPrint('DEBUG: Supabase update aborted: user_id is null (logged out?)');
       }
-      // #region agent log
-      AgentDebugLog.log(
-        runId: 'pre-fix',
-        hypothesisId: 'H2',
-        location:
-            'lib/features/config/screens/settings_screen.dart:_persistProfileRemote',
-        message: 'Supabase profile upsert aborted: uid null',
-      );
-      // #endregion
       return false;
     }
-    // ignore: avoid_print
-    print('DEBUG: Saving profile for User ID: $uid');
+    debugPrint('DEBUG: Saving profile for User ID: $uid');
     if (debug) {
-      // ignore: avoid_print
-      print(
+      debugPrint(
         'DEBUG: Supabase session present: ${_client.auth.currentSession != null}',
       );
-      // ignore: avoid_print
-      print(
+      debugPrint(
         'DEBUG: Supabase session user id: ${_client.auth.currentSession?.user.id}',
       );
     }
@@ -373,14 +339,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final hRaw = _heightCmController.text.trim();
     final wRaw = _weightKgController.text.trim();
     if (debug) {
-      // ignore: avoid_print
-      print('DEBUG: Attempting to save Height: $hRaw');
-      // ignore: avoid_print
-      print('DEBUG: Attempting to save Weight: $wRaw');
-      // ignore: avoid_print
-      print('DEBUG: Attempting to save Age: ${_ageController.text}');
-      // ignore: avoid_print
-      print('DEBUG: Supabase user_id: $uid');
+      debugPrint('DEBUG: Attempting to save Height: $hRaw');
+      debugPrint('DEBUG: Attempting to save Weight: $wRaw');
+      debugPrint('DEBUG: Attempting to save Age: ${_ageController.text}');
+      debugPrint('DEBUG: Supabase user_id: $uid');
     }
     final hDisplay = parseNum(hRaw);
     final wDisplay = parseNum(wRaw);
@@ -406,10 +368,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }();
     final isEnabled = _notificationsEnabled;
-    // ignore: avoid_print
-    print('DEBUG: Local Language saved: $lang');
-    // ignore: avoid_print
-    print('DEBUG: Notifications Switch state: $isEnabled');
+    debugPrint('DEBUG: Local Language saved: $lang');
+    debugPrint('DEBUG: Notifications Switch state: $isEnabled');
 
     final payload = <String, dynamic>{
       'id': uid,
@@ -425,29 +385,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       _lastProfileUpsertError = null;
       if (debug) {
-        // ignore: avoid_print
-        print('DEBUG: Supabase update payload: $payload');
+        debugPrint('DEBUG: Supabase update payload: $payload');
       }
-      // #region agent log
-      AgentDebugLog.log(
-        runId: 'pre-fix',
-        hypothesisId: 'H2',
-        location:
-            'lib/features/config/screens/settings_screen.dart:_persistProfileRemote',
-        message: 'Attempting Supabase profile upsert',
-        data: {
-          'uid_present': true,
-          'payload_keys': payload.keys.toList(),
-          'height_cm': hCm,
-          'weight_kg': wKg,
-          'age': payload['age'],
-        },
-      );
-      // #endregion
       await _client.from('profiles').upsert(payload, onConflict: 'id');
       if (debug) {
-        // ignore: avoid_print
-        print('DEBUG: Supabase profile upsert OK');
+        debugPrint('DEBUG: Supabase profile upsert OK');
       }
 
       // Best-effort verify/readback (never fail the save if this errors).
@@ -461,11 +403,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               )
               .eq('id', uid)
               .maybeSingle();
-          // ignore: avoid_print
-          print('DEBUG: Supabase verify profile row: $verify');
+          debugPrint('DEBUG: Supabase verify profile row: $verify');
         } catch (e) {
-          // ignore: avoid_print
-          print('DEBUG: Supabase verify read-back failed (ignored): $e');
+          debugPrint('DEBUG: Supabase verify read-back failed (ignored): $e');
         }
       }
 
@@ -475,45 +415,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final msg =
           'PostgrestException(code=${e.code}, message=${e.message}, details=${e.details}, hint=${e.hint})';
       _lastProfileUpsertError = msg;
-      // ignore: avoid_print
-      print(
+      debugPrint(
         'DEBUG: PostgrestException during profile upsert '
         '(code=${e.code} message=${e.message} details=${e.details} hint=${e.hint})',
       );
-      AgentDebugLog.log(
-        runId: 'pre-fix',
-        hypothesisId: 'H2',
-        location:
-            'lib/features/config/screens/settings_screen.dart:_persistProfileRemote',
-        message: 'PostgrestException during profile upsert',
-        data: {
-          'uid': uid,
-          'code': e.code,
-          'message': e.message,
-          'details': e.details,
-          'hint': e.hint,
-          'session_present': _client.auth.currentSession != null,
-          'session_user_id': _client.auth.currentSession?.user.id,
-        },
-      );
     } catch (e) {
       _lastProfileUpsertError = e.toString();
-      // ignore: avoid_print
-      print('DEBUG: Unknown exception during profile upsert: $e');
+      debugPrint('DEBUG: Unknown exception during profile upsert: $e');
     }
     if (debug) {
-      // ignore: avoid_print
-      print('DEBUG: Supabase profile upsert FAILED (caught exception)');
+      debugPrint('DEBUG: Supabase profile upsert FAILED (caught exception)');
     }
-    // #region agent log
-    AgentDebugLog.log(
-      runId: 'pre-fix',
-      hypothesisId: 'H2',
-      location:
-          'lib/features/config/screens/settings_screen.dart:_persistProfileRemote',
-      message: 'Supabase profile upsert FAILED (caught exception)',
-    );
-    // #endregion
     return false;
   }
 
@@ -709,6 +621,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             tooltip: l10n.logOut,
             icon: const Icon(Icons.logout),
             onPressed: () async {
+              try {
+                await AuthCredentialsVault.clearUnlessEnabled();
+              } catch (e) {
+                debugPrint('Clearing stored credentials failed: $e');
+              }
               await _client.auth.signOut();
               if (!context.mounted) return;
               Navigator.of(context).pushAndRemoveUntil(
@@ -834,7 +751,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            SizedBox(
+                            if (kDebugMode)
+                              SizedBox(
                               width: double.infinity,
                               child: OutlinedButton(
                                 style: OutlinedButton.styleFrom(
@@ -984,7 +902,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    SizedBox(
+                    if (kDebugMode)
+                      SizedBox(
                       width: double.infinity,
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
@@ -1087,6 +1006,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   setState(() => _biometricEnabled = true);
                                 } else {
                                   await BiometricAuthService.setEnabled(false);
+                                  await AuthCredentialsVault.clear();
                                   if (!context.mounted) return;
                                   setState(() => _biometricEnabled = false);
                                 }

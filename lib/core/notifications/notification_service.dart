@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'dart:convert';
-import 'package:flutter/services.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -141,12 +140,36 @@ class NotificationService {
     );
   }
 
+  /// A reminder this late (e.g. the phone was off) is not shown: prompting for
+  /// a dose long after its time could lead to taking it twice. Same limit the
+  /// reports use to count a dose as missed.
+  static const Duration maxReminderDelay = Duration(minutes: 60);
+
+  @visibleForTesting
+  static bool isReminderStale(dynamic whenMs, DateTime now) =>
+      whenMs is int &&
+      now.millisecondsSinceEpoch - whenMs > maxReminderDelay.inMilliseconds;
+
   @pragma('vm:entry-point')
   static Future<void> _alarmManagerFire(
     int id,
     Map<String, dynamic> params,
   ) async {
     WidgetsFlutterBinding.ensureInitialized();
+
+    // The plugin keeps one-shot alarms in its reboot list after they fire and
+    // would replay them on every restart, so drop this one now.
+    try {
+      await AndroidAlarmManager.cancel(id);
+    } catch (e) {
+      debugPrint('Clearing fired alarm failed: $e');
+    }
+    if (isReminderStale(params['when_ms'], DateTime.now())) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_alarmPayloadKey(id));
+      return;
+    }
+
     // Called from AndroidAlarmManager background isolate.
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const settings = InitializationSettings(android: androidInit);
@@ -432,19 +455,12 @@ class NotificationService {
     }
   }
 
-  /// Dual-trigger Android: [zonedSchedule] + [AndroidAlarmManager.oneShotAt].
-  /// iOS / desktop: zoned or in-app only.
+  /// Android: [AndroidAlarmManager.oneShotAt] only, restored after a reboot.
+  /// iOS: [zonedSchedule]. Desktop / web: in-app only.
   static Future<void> scheduleUniversal(UniversalReminder reminder) async {
     await init();
 
     if (!NotificationSettings.enabled.value) return;
-
-    try {
-      tz.setLocalLocation(tz.getLocation('Europe/Sofia'));
-    } catch (_) {}
-    debugPrint(
-      '🌍 TIMEZONE_SYNC: Local time is now ${tz.TZDateTime.now(tz.local)}',
-    );
 
     final targetLocal = reminder.whenLocal.isUtc
         ? reminder.whenLocal.toLocal()
@@ -461,8 +477,7 @@ class NotificationService {
         whenLocal: targetLocal,
         payload: reminder.payload,
       );
-      // ignore: avoid_print
-      print(
+      debugPrint(
         'DEBUG: In-app reminder scheduled for ${targetLocal.toIso8601String()} with content "${reminder.title}" | "${reminder.body}"',
       );
       return;
@@ -472,7 +487,7 @@ class NotificationService {
     final payloadStr =
         reminder.payload == null ? null : jsonEncode(reminder.payload);
 
-    Future<void> registerAndroidAlarmBackup() async {
+    Future<void> scheduleAndroidAlarm() async {
       final alarmParams = <String, dynamic>{
         'title': reminder.title,
         'body': reminder.body,
@@ -484,67 +499,27 @@ class NotificationService {
           'amount': reminder.alarmAmount!.trim(),
         if (reminder.alarmUnit != null && reminder.alarmUnit!.trim().isNotEmpty)
           'unit': reminder.alarmUnit!.trim(),
+        'when_ms': scheduledDateTime.millisecondsSinceEpoch,
       };
       try {
-        await AndroidAlarmManager.oneShotAt(
+        // The plugin silently drops exact alarms without this permission; a
+        // slightly late reminder is better than none.
+        final exact = await Permission.scheduleExactAlarm.isGranted;
+        final ok = await AndroidAlarmManager.oneShotAt(
           scheduledDateTime,
           id,
           _alarmManagerFire,
-          exact: true,
+          exact: exact,
           wakeup: true,
           allowWhileIdle: true,
+          rescheduleOnReboot: true,
           params: alarmParams,
         );
         debugPrint(
-          '🛠️ REMINDER_CHECK: Universal dual — AlarmManager backup id=$id at=$scheduledDateTime',
+          'Reminder alarm id=$id at=$scheduledDateTime exact=$exact ok=$ok',
         );
       } catch (e) {
         debugPrint('🛠️ REMINDER_CHECK: AlarmManager oneShotAt failed: $e');
-      }
-    }
-
-    Future<void> doZoned(AndroidScheduleMode mode) async {
-      final android = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-      bool? enabled;
-      try {
-        enabled = await android?.areNotificationsEnabled();
-      } catch (_) {
-        enabled = null;
-      }
-      final exactSt = await Permission.scheduleExactAlarm.status;
-      final notifSt = await Permission.notification.status;
-      debugPrint(
-        '🛠️ REMINDER_CHECK: Device Time: ${tz.TZDateTime.now(tz.local)}',
-      );
-      debugPrint('🛠️ REMINDER_CHECK: Scheduling for: $scheduledDateTime');
-      debugPrint('🛠️ REMINDER_CHECK: Notification ID: $id');
-      debugPrint('🚀 PIXEL_LOG: Reminder set for $scheduledDateTime');
-      debugPrint(
-        '🛠️ REMINDER_CHECK: tz.local=${tz.local.name} '
-        'offset=${tz.TZDateTime.now(tz.local).timeZoneOffset} '
-        'notifEnabled=$enabled exactAlarm=$exactSt postNotif=$notifSt',
-      );
-
-      await _plugin.zonedSchedule(
-        id,
-        reminder.title,
-        reminder.body,
-        scheduledDateTime,
-        _reminderDetails,
-        payload: payloadStr,
-        androidScheduleMode: mode,
-        matchDateTimeComponents: null,
-      );
-
-      try {
-        final pending = await _plugin.pendingNotificationRequests();
-        debugPrint(
-          '🛠️ REMINDER_CHECK: pendingNotificationRequests=${pending.length} '
-          '(containsThisId=${pending.any((p) => p.id == id)})',
-        );
-      } catch (e) {
-        debugPrint('🛠️ REMINDER_CHECK: pendingNotificationRequests failed: $e');
       }
     }
 
@@ -558,42 +533,23 @@ class NotificationService {
         alarmAmount: reminder.alarmAmount,
         alarmUnit: reminder.alarmUnit,
       );
+      await scheduleAndroidAlarm();
+      return;
     }
 
-    // Trigger 1: OS-scheduled notification (all platforms).
     try {
-      await doZoned(AndroidScheduleMode.exactAllowWhileIdle);
-    } on PlatformException catch (e) {
-      // ignore: avoid_print
-      print(
-        'DEBUG: Notification schedule PlatformException: ${e.code} ${e.message}',
+      await _plugin.zonedSchedule(
+        id,
+        reminder.title,
+        reminder.body,
+        scheduledDateTime,
+        _reminderDetails,
+        payload: payloadStr,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       );
-      try {
-        await doZoned(AndroidScheduleMode.inexactAllowWhileIdle);
-      } catch (e2) {
-        // ignore: avoid_print
-        print('DEBUG: Notification schedule failed after fallback: $e2');
-        if (defaultTargetPlatform != TargetPlatform.android) {
-          return;
-        }
-      }
     } catch (e) {
-      // ignore: avoid_print
-      print('DEBUG: Notification schedule failed: $e');
-      if (defaultTargetPlatform != TargetPlatform.android) {
-        return;
-      }
+      debugPrint('Notification schedule failed: $e');
     }
-
-    // Trigger 2: AlarmManager backup (Android only), synchronized to same [id] and time.
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      await registerAndroidAlarmBackup();
-    }
-
-    // ignore: avoid_print
-    print(
-      'DEBUG: Notification scheduled for ${targetLocal.toIso8601String()} with content "${reminder.title}" | "${reminder.body}"',
-    );
   }
 
   static Future<void> scheduleByKey({

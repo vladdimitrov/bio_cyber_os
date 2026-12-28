@@ -15,9 +15,9 @@ import 'core/config/app_config.dart';
 import 'core/supabase/library_schema_probe.dart';
 import 'core/theme/app_theme.dart';
 import 'core/bootstrap/user_bootstrap.dart';
-import 'core/debug/agent_debug_log.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/navigation/app_navigator.dart';
+import 'core/security/auth_credentials_vault.dart';
 import 'core/security/supabase_secure_local_storage.dart';
 import 'core/settings/locale_settings.dart';
 import 'core/settings/measurement_settings.dart';
@@ -31,6 +31,8 @@ import 'features/auth/screens/auth_screen.dart';
 final GlobalKey<NavigatorState> navigatorKey = AppNavigator.key;
 
 Future<void> main() async {
+  // Logs include user ids and profile data: keep them out of release builds.
+  if (kReleaseMode) debugPrint = (String? message, {int? wrapWidth}) {};
   WidgetsFlutterBinding.ensureInitialized();
   debugPrint('DEBUG: App started');
 
@@ -47,8 +49,7 @@ Future<void> main() async {
   try {
     final String timeZoneName = await FlutterTimezone.getLocalTimezone();
     tz.setLocalLocation(tz.getLocation(timeZoneName));
-    // ignore: avoid_print
-    print('🛠️ DEBUG: Timezone set to $timeZoneName');
+    debugPrint('🛠️ DEBUG: Timezone set to $timeZoneName');
     debugPrint('🛠️ DEBUG: tz.local.name=${tz.local.name}');
     debugPrint(
       '🛠️ DEBUG: tz.now=${tz.TZDateTime.now(tz.local)} offset=${tz.TZDateTime.now(tz.local).timeZoneOffset}',
@@ -65,11 +66,7 @@ Future<void> main() async {
     }
   }
 
-  try {
-    await AgentDebugLog.ensureInitialized();
-  } catch (e, st) {
-    debugPrint('DEBUG: AgentDebugLog.ensureInitialized failed: $e $st');
-  }
+  await AuthCredentialsVault.purgeLegacyData();
 
   // Avoid hard-crashing in debug/web when --dart-define is missing.
   // Instead, show a clear configuration screen.

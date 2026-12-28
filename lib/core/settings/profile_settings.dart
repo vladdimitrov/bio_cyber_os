@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../debug/agent_debug_log.dart';
 import 'locale_settings.dart';
 import 'notification_settings.dart';
 
@@ -61,22 +60,6 @@ class ProfileSettings {
         await NotificationSettings.setEnabled(notificationsEnabled.value);
       }
 
-      // #region agent log
-      AgentDebugLog.log(
-        runId: 'pre-fix',
-        hypothesisId: 'H1',
-        location: 'lib/core/settings/profile_settings.dart:loadLocal',
-        message: 'Loaded profile from SharedPreferences',
-        data: {
-          'has_height_key': p.containsKey(_kPrefHeightCm),
-          'has_weight_key': p.containsKey(_kPrefWeightKg),
-          'heightCm': heightCm.value,
-          'weightKg': weightKg.value,
-          'selected_language': selectedLanguage.value,
-          'notifications_enabled': notificationsEnabled.value,
-        },
-      );
-      // #endregion
     } catch (_) {
       // Fallback for web/storage failures: use in-memory cache.
       heightCm.value =
@@ -149,14 +132,6 @@ class ProfileSettings {
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser?.id;
     if (uid == null) {
-      // #region agent log
-      AgentDebugLog.log(
-        runId: 'pre-fix',
-        hypothesisId: 'H2',
-        location: 'lib/core/settings/profile_settings.dart:hydrateFromSupabase',
-        message: 'Skipped Supabase hydration (uid is null)',
-      );
-      // #endregion
       return null;
     }
     try {
@@ -195,22 +170,6 @@ class ProfileSettings {
         await NotificationSettings.setEnabled(notif);
       }
 
-      // #region agent log
-      AgentDebugLog.log(
-        runId: 'pre-fix',
-        hypothesisId: 'H3',
-        location: 'lib/core/settings/profile_settings.dart:hydrateFromSupabase',
-        message: 'Hydrated profile from Supabase and updated local cache',
-        data: {
-          'uid_present': true,
-          'height_cm': hCm,
-          'weight_kg': wKg,
-          'selected_language': lang,
-          'notifications_enabled': notif,
-          'row_keys': row.keys.toList(),
-        },
-      );
-      // #endregion
       return Map<String, dynamic>.from(row);
     } catch (_) {}
     return null;

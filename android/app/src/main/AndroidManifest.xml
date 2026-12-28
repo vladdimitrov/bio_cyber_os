@@ -20,6 +20,7 @@
     <application
         android:label="Bio-Cyber OS"
         android:name="${applicationName}"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher">
         <!-- android_alarm_manager_plus -->

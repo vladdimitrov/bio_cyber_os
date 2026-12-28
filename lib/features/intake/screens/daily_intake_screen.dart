@@ -135,15 +135,15 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
   }
 
   Future<List<_IntakeEntry>> _fetchSupplementLogs(String uid) async {
-    final dayStr = supabaseDateOnly(_selectedDay);
+    final bounds = supabaseLocalDayUtcBounds(_selectedDay);
     final data = await _client
         .from('daily_logs')
         .select(
           'id,created_at,scheduled_at,taken_at,is_taken,amount_grams,unit,schedule_block,notes,supplement_id,supplements(name)',
         )
         .eq('user_id', uid)
-        .gte('created_at', supabaseCreatedAtDayGte(dayStr))
-        .lte('created_at', supabaseCreatedAtDayLte(dayStr))
+        .gte('created_at', bounds.gte)
+        .lt('created_at', bounds.lt)
         .order('scheduled_at', ascending: true);
     final rows = (data as List).cast<Map<String, dynamic>>();
     final out = <_IntakeEntry>[];

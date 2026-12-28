@@ -217,13 +217,13 @@ class _SupplementsScreenState extends State<SupplementsScreen>
       if (uid == null) {
         nextLogs = [];
       } else {
-        final dayStr = supabaseDateOnly(selectedDate);
+        final bounds = supabaseLocalDayUtcBounds(selectedDate);
         final logsData = await _client
             .from(_dailyLogsTable)
             .select('*, supplements(*)')
             .eq('user_id', uid)
-            .gte('created_at', supabaseCreatedAtDayGte(dayStr))
-            .lte('created_at', supabaseCreatedAtDayLte(dayStr))
+            .gte('created_at', bounds.gte)
+            .lt('created_at', bounds.lt)
             .order('scheduled_at', ascending: true);
 
         final raw = (logsData as List).cast<Map<String, dynamic>>();

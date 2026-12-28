@@ -288,13 +288,13 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
         .subscribe();
   }
 
-  /// Loads rows from `daily_logs` for the selected calendar day via [created_at] (UTC day bounds).
+  /// Loads rows from `daily_logs` for the selected calendar day via [created_at] (local day bounds).
   /// Does not filter `is_consumed`; planned vs consumed is handled in the UI.
   Future<List<_DailyRecord>> _fetchDailyLogs() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return [];
 
-    final dayStr = supabaseDateOnly(_selectedDay);
+    final bounds = supabaseLocalDayUtcBounds(_selectedDay);
 
     final data = await _client
         .from(_fuelLogsTable)
@@ -302,8 +302,8 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
           '*, ingredients(*), recipes(*, recipe_ingredients(*, ingredients(*)))',
         )
         .eq('user_id', uid)
-        .gte('created_at', supabaseCreatedAtDayGte(dayStr))
-        .lte('created_at', supabaseCreatedAtDayLte(dayStr))
+        .gte('created_at', bounds.gte)
+        .lt('created_at', bounds.lt)
         .order('created_at', ascending: true);
 
     final rows = (data as List).cast<Map<String, dynamic>>();
@@ -762,8 +762,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
         return;
       }
       // 2) Log and perform the minimal update against daily_logs.
-      // ignore: avoid_print
-      print('ATTEMPTING UPDATE ON TABLE daily_logs FOR ID: $recordId');
+      debugPrint('ATTEMPTING UPDATE ON TABLE daily_logs FOR ID: $recordId');
 
       final response = await _client
           .from('daily_logs')
@@ -776,8 +775,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
           .eq('user_id', uid)
           .select();
 
-      // ignore: avoid_print
-      print('RESPONSE AFTER UPDATE: $response');
+      debugPrint('RESPONSE AFTER UPDATE: $response');
 
       await _fetchAndApplyDailyLogs();
 
@@ -787,8 +785,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
       );
     } catch (e) {
       // 2) Log DB error and surface via SnackBar.
-      // ignore: avoid_print
-      print('DB ERROR DURING TAKE: $e');
+      debugPrint('DB ERROR DURING TAKE: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -2359,10 +2356,8 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e, st) {
-      // ignore: avoid_print
-      print('FOOD LOG FLOW ERROR: $e');
-      // ignore: avoid_print
-      print('STACKTRACE: $st');
+      debugPrint('FOOD LOG FLOW ERROR: $e');
+      debugPrint('STACKTRACE: $st');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

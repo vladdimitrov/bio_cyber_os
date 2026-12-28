@@ -15,22 +15,6 @@ class AnalyticsRepository {
 
   DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  /// Inclusive range of local calendar days [start … end].
-  List<DateTime> _eachDay(DateTime start, DateTime end) {
-    var a = _dateOnly(start);
-    var b = _dateOnly(end);
-    if (a.isAfter(b)) {
-      final t = a;
-      a = b;
-      b = t;
-    }
-    final out = <DateTime>[];
-    for (var d = a; !d.isAfter(b); d = d.add(const Duration(days: 1))) {
-      out.add(d);
-    }
-    return out;
-  }
-
   bool _isConsumedFood(Map<String, dynamic> row) {
     final ic = row['is_consumed'];
     if (ic == null) return true;
@@ -158,15 +142,14 @@ class AnalyticsRepository {
     required DateTime rangeEnd,
   }) async {
     final uid = currentUserId;
-    final days = _eachDay(rangeStart, rangeEnd);
+    final days = localDaysInRange(rangeStart, rangeEnd);
     if (uid == null) {
       return days
           .map((d) => DailyFuelPoint(day: d, calories: 0, glycemicLoad: 0))
           .toList();
     }
 
-    final startStr = supabaseDateOnly(days.first);
-    final endStr = supabaseDateOnly(days.last);
+    final bounds = supabaseLocalDayUtcBounds(days.first, days.last);
 
     final data = await _client
         .from('daily_logs')
@@ -175,8 +158,8 @@ class AnalyticsRepository {
           'ingredients(*),recipes(*, recipe_ingredients(*, ingredients(*)))',
         )
         .eq('user_id', uid)
-        .gte('created_at', supabaseCreatedAtDayGte(startStr))
-        .lte('created_at', supabaseCreatedAtDayLte(endStr))
+        .gte('created_at', bounds.gte)
+        .lt('created_at', bounds.lt)
         .order('created_at', ascending: true);
 
     final rows = (data as List).cast<Map<String, dynamic>>();
@@ -190,7 +173,7 @@ class AnalyticsRepository {
     for (final row in rows) {
       if (!_isFoodRow(row)) continue;
       if (!_isConsumedFood(row)) continue;
-      final dk = supabaseYmdFromCreatedAt(row['created_at']);
+      final dk = supabaseLocalYmd(row['created_at']);
       if (dk == null || !byDay.containsKey(dk)) continue;
       final m = _caloriesAndGlForFoodRow(row);
       final cur = byDay[dk]!;
@@ -225,9 +208,9 @@ class AnalyticsRepository {
 
   /// Calendar bucket for adherence charts when `created_at` is null on legacy rows.
   String? _dayKeyForAdherenceRow(Map<String, dynamic> row) {
-    final fromCreated = supabaseYmdFromCreatedAt(row['created_at']);
+    final fromCreated = supabaseLocalYmd(row['created_at']);
     if (fromCreated != null) return fromCreated;
-    return supabaseYmdFromCreatedAt(row['scheduled_at']);
+    return supabaseLocalYmd(row['scheduled_at']);
   }
 
   String _medicationDisplayName(Map<String, dynamic> row) {
@@ -262,21 +245,20 @@ class AnalyticsRepository {
     required bool supplementOnly,
   }) async {
     final uid = currentUserId;
-    final days = _eachDay(rangeStart, rangeEnd);
+    final days = localDaysInRange(rangeStart, rangeEnd);
     if (uid == null) {
       return days
           .map((d) => DailyAdherencePoint(day: d, taken: 0, missed: 0))
           .toList();
     }
 
-    final startStr = supabaseDateOnly(days.first);
-    final endStr = supabaseDateOnly(days.last);
+    final bounds = supabaseLocalDayUtcBounds(days.first, days.last);
     final data = await _client
         .from('daily_logs')
         .select('scheduled_at,is_taken,supplement_id,created_at')
         .eq('user_id', uid)
-        .gte('created_at', supabaseCreatedAtDayGte(startStr))
-        .lte('created_at', supabaseCreatedAtDayLte(endStr))
+        .gte('created_at', bounds.gte)
+        .lt('created_at', bounds.lt)
         .order('scheduled_at', ascending: true);
 
     final rows = (data as List).cast<Map<String, dynamic>>();
@@ -350,15 +332,14 @@ class AnalyticsRepository {
     required DateTime rangeEnd,
   }) async {
     final uid = currentUserId;
-    final days = _eachDay(rangeStart, rangeEnd);
+    final days = localDaysInRange(rangeStart, rangeEnd);
     if (uid == null) {
       return days
           .map((d) => DailyAdherencePoint(day: d, taken: 0, missed: 0))
           .toList();
     }
 
-    final startStr = supabaseDateOnly(days.first);
-    final endStr = supabaseDateOnly(days.last);
+    final bounds = supabaseLocalDayUtcBounds(days.first, days.last);
 
     final data = await _client
         .from('medication_logs')
@@ -366,8 +347,8 @@ class AnalyticsRepository {
           'medication_id,medications(name),scheduled_at,is_taken,created_at,taken_at',
         )
         .eq('user_id', uid)
-        .gte('created_at', supabaseCreatedAtDayGte(startStr))
-        .lte('created_at', supabaseCreatedAtDayLte(endStr))
+        .gte('created_at', bounds.gte)
+        .lt('created_at', bounds.lt)
         .order('created_at', ascending: true);
 
     final rows = (data as List).cast<Map<String, dynamic>>();
@@ -436,7 +417,7 @@ class AnalyticsRepository {
     if (uid == null) return [];
 
     final d0 = _dateOnly(day);
-    final dayStr = supabaseDateOnly(d0);
+    final bounds = supabaseLocalDayUtcBounds(d0);
 
     final lines = <DailyPlanLine>[];
 
@@ -448,8 +429,8 @@ class AnalyticsRepository {
           'supplements(name)',
         )
         .eq('user_id', uid)
-        .gte('created_at', supabaseCreatedAtDayGte(dayStr))
-        .lte('created_at', supabaseCreatedAtDayLte(dayStr));
+        .gte('created_at', bounds.gte)
+        .lt('created_at', bounds.lt);
 
     DateTime? parseIsoLocal(dynamic v) {
       final s = (v ?? '').toString().trim();
@@ -522,8 +503,8 @@ class AnalyticsRepository {
           'medications(name),schedule_block,created_at',
         )
         .eq('user_id', uid)
-        .gte('created_at', supabaseCreatedAtDayGte(dayStr))
-        .lte('created_at', supabaseCreatedAtDayLte(dayStr))
+        .gte('created_at', bounds.gte)
+        .lt('created_at', bounds.lt)
         .order('scheduled_at', ascending: true);
 
     for (final row in (medRows as List).cast<Map<String, dynamic>>()) {

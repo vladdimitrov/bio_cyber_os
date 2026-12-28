@@ -43,12 +43,13 @@ class ScheduleSelection {
 
     final n = consecutiveDays.clamp(0, 365);
     for (var i = 0; i < n; i++) {
-      out.add(base.add(Duration(days: i)));
+      // Not Duration(days: i): that drifts by an hour across DST changes.
+      out.add(DateTime(base.year, base.month, base.day + i));
     }
 
     if (weekdays.isNotEmpty) {
       for (var i = 0; i < 28; i++) {
-        final d = base.add(Duration(days: i));
+        final d = DateTime(base.year, base.month, base.day + i);
         if (weekdays.contains(d.weekday)) out.add(d);
       }
     }
