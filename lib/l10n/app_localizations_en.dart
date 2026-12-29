@@ -785,6 +785,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepHoursLabel => 'Sleep hours';
 
   @override
+  String get sleepHoursInvalid => 'Enter 0 to 24 hours, e.g. 7.5 or 7:30';
+
+  @override
   String get advancedMeasurementsTitle => 'Measurements';
 
   @override

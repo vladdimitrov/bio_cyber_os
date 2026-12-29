@@ -251,6 +251,7 @@
   "checkInDefaultTag": "Check-in",
   "moodLabel": "Настроение",
   "sleepHoursLabel": "Сън (часове)",
+  "sleepHoursInvalid": "Въведете от 0 до 24 часа, напр. 7,5 или 7:30",
   "advancedMeasurementsTitle": "Измервания",
   "moreOptionsTitle": "Още",
   "feelTagLabel": "Етикет",

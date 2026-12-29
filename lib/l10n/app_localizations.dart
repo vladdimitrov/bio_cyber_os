@@ -1490,6 +1490,12 @@ abstract class AppLocalizations {
   /// **'Sleep hours'**
   String get sleepHoursLabel;
 
+  /// No description provided for @sleepHoursInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 0 to 24 hours, e.g. 7.5 or 7:30'**
+  String get sleepHoursInvalid;
+
   /// No description provided for @advancedMeasurementsTitle.
   ///
   /// In en, this message translates to:

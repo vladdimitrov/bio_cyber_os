@@ -794,6 +794,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get sleepHoursLabel => 'Сън (часове)';
 
   @override
+  String get sleepHoursInvalid =>
+      'Въведете от 0 до 24 часа, напр. 7,5 или 7:30';
+
+  @override
   String get advancedMeasurementsTitle => 'Измервания';
 
   @override

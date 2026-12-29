@@ -388,6 +388,7 @@
   "checkInDefaultTag": "Check-in",
   "moodLabel": "Mood",
   "sleepHoursLabel": "Sleep hours",
+  "sleepHoursInvalid": "Enter 0 to 24 hours, e.g. 7.5 or 7:30",
   "advancedMeasurementsTitle": "Measurements",
   "moreOptionsTitle": "More options",
   "feelTagLabel": "Tag",
