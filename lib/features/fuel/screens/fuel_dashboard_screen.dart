@@ -879,7 +879,9 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     final highlight = (_highlightLogId ?? '').trim() == id.trim();
 
     final lineMac = _lineMacrosForDisplay(record);
-    final macroLine = l10n.fuelMacrosLine(
+    final estimated =
+        record.recipeId.isEmpty && (record.ingredient?.isEstimated ?? false);
+    final macroLine = (estimated ? '≈ ' : '') + l10n.fuelMacrosLine(
       lineMac.p.toStringAsFixed(1),
       lineMac.c.toStringAsFixed(1),
       lineMac.f.toStringAsFixed(1),
@@ -2208,21 +2210,27 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
     for (var i = 0; i < ids.length; i++) {
       if (ids[i] != null) continue;
       final item = res.items[i];
-      final row = await _client
-          .from('ingredients')
-          .insert({
-            'name': item.name,
-            'calories_per_100g': item.kcal,
-            'protein_per_100g': item.protein,
-            'carbs_per_100g': item.carbs,
-            'fat_per_100g': item.fat,
-            'is_gluten_free': false,
-            'glycemic_index': null,
-            'allergen_level': 1,
-            'user_id': uid,
-          })
-          .select()
-          .single();
+      final values = {
+        'name': item.name,
+        'calories_per_100g': item.kcal,
+        'protein_per_100g': item.protein,
+        'carbs_per_100g': item.carbs,
+        'fat_per_100g': item.fat,
+        'is_gluten_free': false,
+        'glycemic_index': null,
+        'allergen_level': 1,
+        'user_id': uid,
+      };
+      Future<Map<String, dynamic>> insert(Map<String, dynamic> values) =>
+          _client.from('ingredients').insert(values).select().single();
+      Map<String, dynamic> row;
+      try {
+        row = await insert({...values, 'is_estimated': true});
+      } on PostgrestException catch (e) {
+        // The column comes from a migration that may be missing.
+        if (!e.message.contains('is_estimated')) rethrow;
+        row = await insert(values);
+      }
       ids[i] = row['id'].toString();
       // Known from now on, so a retry after a failed log does not add it twice.
       _all = [..._all, _foodPickFromIngredientRow(row)];
@@ -2575,6 +2583,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
             isGlutenFree: asBool(r['is_gluten_free']),
             glycemicIndex: asIntOrNull(r['glycemic_index']),
             allergenLevel: Ingredient.parseAllergenLevel(r['allergen_level']),
+            isEstimated: asBool(r['is_estimated']),
           ),
         ),
         ...recipeRows.map(
@@ -3416,6 +3425,7 @@ class _FoodPick {
   final bool isGlutenFree;
   final int? glycemicIndex;
   final int allergenLevel;
+  final bool isEstimated;
 
   const _FoodPick({
     required this.id,
@@ -3428,6 +3438,7 @@ class _FoodPick {
     this.isGlutenFree = false,
     this.glycemicIndex,
     this.allergenLevel = 1,
+    this.isEstimated = false,
   });
 
   bool get showsDietBadges => type == _FoodType.ingredient;
@@ -3440,6 +3451,7 @@ class _FoodPick {
           carbsPer100g,
           fatPer100g,
           caloriesPer100g,
+          estimated: isEstimated,
         );
 }
 
@@ -3476,6 +3488,7 @@ _FoodPick _foodPickFromIngredientRow(Map<String, dynamic> r) {
     isGlutenFree: asBool(r['is_gluten_free']),
     glycemicIndex: asIntOrNull(r['glycemic_index']),
     allergenLevel: Ingredient.parseAllergenLevel(r['allergen_level']),
+    isEstimated: asBool(r['is_estimated']),
   );
 }
 

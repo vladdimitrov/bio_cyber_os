@@ -123,12 +123,14 @@ async function handler(req: Request): Promise<Response> {
 
   // Counted before the paid call, so failed or parallel requests cannot run up
   // the bill. Fails closed when the migration has not been applied.
-  const quota = await supabase.rpc("consume_ai_photo_quota");
+  const quota = await supabase.rpc("consume_ai_photo");
   if (quota.error) {
     console.error("quota", quota.error.message);
     return fail(503, "not_configured");
   }
-  if (quota.data !== true) return fail(429, "daily_limit");
+  if (quota.data !== "ok") {
+    return fail(429, quota.data === "total_limit" ? "total_limit" : "daily_limit");
+  }
 
   const client = new Anthropic({ apiKey, timeout: 100_000, maxRetries: 0 });
   const content = (text: string) => [

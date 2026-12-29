@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
 import 'package:bio_cyber_os/l10n/context_l10n.dart';
 
+import '../../../core/macro_display.dart';
 import '../../../core/theme/app_colors.dart';
 import '../services/meal_photo_service.dart';
 
@@ -21,6 +22,7 @@ String mealPhotoErrorText(AppLocalizations l, Object e) {
   return switch (error) {
     MealPhotoError.notConfigured => l.mealPhotoErrNotConfigured,
     MealPhotoError.dailyLimit => l.mealPhotoErrDailyLimit,
+    MealPhotoError.totalLimit => l.mealPhotoErrTotalLimit,
     MealPhotoError.signIn => l.mealPhotoErrSignIn,
     MealPhotoError.noRuler => l.mealPhotoErrNoRuler,
     MealPhotoError.busy => l.mealPhotoErrBusy,
@@ -174,10 +176,17 @@ mixin _PhotoTask<T extends StatefulWidget> on State<T> {
 }
 
 class MealPhotoScreen extends StatefulWidget {
-  const MealPhotoScreen({super.key, required this.canLogAsEaten});
+  const MealPhotoScreen({
+    super.key,
+    required this.canLogAsEaten,
+    @visibleForTesting this.initialResult,
+  });
 
   /// False for a future day, where food can only be planned.
   final bool canLogAsEaten;
+
+  /// Shows this result without a photo and without a server.
+  final MealAnalysis? initialResult;
 
   @override
   State<MealPhotoScreen> createState() => _MealPhotoScreenState();
@@ -189,9 +198,12 @@ class _EditableItem {
 
   final MealItem item;
   final TextEditingController grams;
-  bool selected = true;
+  late bool selected = canSave;
 
+  bool get canSave => item.check != NutritionCheck.impossible;
   double get weight => _parse(grams.text) ?? 0;
+  bool get weightOk => weight > 0 && weight <= MealItem.maxGrams;
+  bool get chosen => selected && canSave && weightOk;
 }
 
 class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
@@ -202,7 +214,12 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
   @override
   void initState() {
     super.initState();
-    _loadHand();
+    final initial = widget.initialResult;
+    if (initial == null) {
+      _loadHand();
+    } else {
+      _show(initial);
+    }
   }
 
   @override
@@ -240,17 +257,19 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
         hand: _hand,
       );
       if (!mounted) return;
-      setState(() {
-        _items = res.items.map(_EditableItem.new).toList();
-        _scale = res.scaleReference;
-      });
+      setState(() => _show(res));
     });
+  }
+
+  void _show(MealAnalysis res) {
+    _items = res.items.map(_EditableItem.new).toList();
+    _scale = res.scaleReference;
   }
 
   void _finish(bool eaten) {
     final chosen = [
       for (final i in _items!)
-        if (i.selected && i.weight > 0) i.item.withGrams(i.weight),
+        if (i.chosen) i.item.withGrams(i.weight),
     ];
     Navigator.of(context).pop<MealPhotoResult>((items: chosen, eaten: eaten));
   }
@@ -259,8 +278,7 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final items = _items;
-    final chosen =
-        items?.where((i) => i.selected && i.weight > 0).toList() ?? const [];
+    final chosen = items?.where((i) => i.chosen).toList() ?? const [];
     final kcal = chosen.fold<double>(
       0,
       (sum, i) => sum + i.item.kcal * i.weight / 100,
@@ -307,6 +325,8 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
                 l.mealPhotoTotal(kcal.round().toString()),
                 style: _mono(AppColors.cyberGold, 15, bold: true),
               ),
+              const SizedBox(height: 4),
+              Text(l.aiEstimateNote, style: _mono(_dim, 11)),
               const SizedBox(height: 12),
               if (widget.canLogAsEaten) ...[
                 _ActionButton(
@@ -339,21 +359,43 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
           value: i.selected,
           activeColor: _cyan,
           checkColor: Colors.black,
-          onChanged: (v) => setState(() => i.selected = v ?? false),
+          onChanged: i.canSave
+              ? (v) => setState(() => i.selected = v ?? false)
+              : null,
         ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(i.item.name, style: _mono(_cyan, 14, bold: true)),
-              Text(
-                l.mealPhotoItemDetails(
-                  (i.item.kcal * i.weight / 100).round().toString(),
-                  i.item.gramsMin.round().toString(),
-                  i.item.gramsMax.round().toString(),
+              if (i.canSave) ...[
+                Text(
+                  l.mealPhotoItemDetails(
+                    (i.item.kcal * i.weight / 100).round().toString(),
+                    i.item.gramsMin.round().toString(),
+                    i.item.gramsMax.round().toString(),
+                  ),
+                  style: _mono(_dim, 11),
                 ),
-                style: _mono(_dim, 11),
-              ),
+                Text(
+                  l.mealPhotoPer100(
+                    MacroDisplay.macroLine(
+                      i.item.protein,
+                      i.item.carbs,
+                      i.item.fat,
+                      i.item.kcal,
+                      estimated: true,
+                    ),
+                  ),
+                  style: _mono(Colors.white54, 11),
+                ),
+              ],
+              if (i.item.check == NutritionCheck.doubtful)
+                Text(l.mealPhotoDoubtful, style: _mono(Colors.orangeAccent, 11)),
+              if (!i.canSave)
+                Text(l.mealPhotoImpossible, style: _mono(Colors.redAccent, 11)),
+              if (i.weight > MealItem.maxGrams)
+                Text(l.mealPhotoTooHeavy, style: _mono(Colors.redAccent, 11)),
             ],
           ),
         ),

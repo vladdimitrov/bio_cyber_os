@@ -1775,14 +1775,56 @@ abstract class AppLocalizations {
   /// No description provided for @mealPhotoItemDetails.
   ///
   /// In en, this message translates to:
-  /// **'{kcal} kcal · estimate {min}–{max} g'**
+  /// **'≈ {kcal} kcal · estimate {min}–{max} g'**
   String mealPhotoItemDetails(String kcal, String min, String max);
 
   /// No description provided for @mealPhotoTotal.
   ///
   /// In en, this message translates to:
-  /// **'TOTAL: {kcal} kcal'**
+  /// **'TOTAL: ≈ {kcal} kcal'**
   String mealPhotoTotal(String kcal);
+
+  /// No description provided for @aiEstimateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Calories and macros are a rough AI estimate, not label data.'**
+  String get aiEstimateNote;
+
+  /// No description provided for @aiEstimateLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate · AI estimate from a photo'**
+  String get aiEstimateLibrary;
+
+  /// No description provided for @mealPhotoPer100.
+  ///
+  /// In en, this message translates to:
+  /// **'100 g: {macros}'**
+  String mealPhotoPer100(String macros);
+
+  /// No description provided for @mealPhotoDoubtful.
+  ///
+  /// In en, this message translates to:
+  /// **'The calories do not match the macros. Check this food (normal for alcohol).'**
+  String get mealPhotoDoubtful;
+
+  /// No description provided for @mealPhotoImpossible.
+  ///
+  /// In en, this message translates to:
+  /// **'The values for this food are impossible or missing. Add it by hand.'**
+  String get mealPhotoImpossible;
+
+  /// No description provided for @mealPhotoTooHeavy.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 5000 g.'**
+  String get mealPhotoTooHeavy;
+
+  /// No description provided for @mealPhotoErrTotalLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s photo limit for all users is used up. Try tomorrow or add the food by hand.'**
+  String get mealPhotoErrTotalLimit;
 
   /// No description provided for @mealPhotoLogEaten.
   ///

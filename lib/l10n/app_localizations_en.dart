@@ -945,13 +945,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mealPhotoItemDetails(String kcal, String min, String max) {
-    return '$kcal kcal · estimate $min–$max g';
+    return '≈ $kcal kcal · estimate $min–$max g';
   }
 
   @override
   String mealPhotoTotal(String kcal) {
-    return 'TOTAL: $kcal kcal';
+    return 'TOTAL: ≈ $kcal kcal';
   }
+
+  @override
+  String get aiEstimateNote =>
+      'Calories and macros are a rough AI estimate, not label data.';
+
+  @override
+  String get aiEstimateLibrary => 'Approximate · AI estimate from a photo';
+
+  @override
+  String mealPhotoPer100(String macros) {
+    return '100 g: $macros';
+  }
+
+  @override
+  String get mealPhotoDoubtful =>
+      'The calories do not match the macros. Check this food (normal for alcohol).';
+
+  @override
+  String get mealPhotoImpossible =>
+      'The values for this food are impossible or missing. Add it by hand.';
+
+  @override
+  String get mealPhotoTooHeavy => 'At most 5000 g.';
+
+  @override
+  String get mealPhotoErrTotalLimit =>
+      'Today\'s photo limit for all users is used up. Try tomorrow or add the food by hand.';
 
   @override
   String get mealPhotoLogEaten => 'LOG AS EATEN';

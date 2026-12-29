@@ -34,8 +34,10 @@ SQL Editor. Дотогава приложението записва двете 
 Ключът стои само в Supabase, никога в приложението. Включва се еднократно:
 
 1. Supabase → SQL Editor: пуснете
-   `supabase/migrations/20261229120000_ai_photo_quota.sql` (лимит 30 снимки на
-   ден за потребител; числото е `daily_limit` във файла).
+   `supabase/migrations/20261229120000_ai_photo_quota.sql`, после
+   `supabase/migrations/20261229180000_ai_limits_and_estimates.sql`. Лимитите са
+   30 снимки на ден за потребител и 100 за всички; числата са `user_limit` и
+   `total_limit` във втория файл.
 2. Claude Console: създайте API ключ и задайте месечен лимит на разходите.
 3. Supabase → Edge Functions → Secrets: добавете `ANTHROPIC_API_KEY`.
 4. Supabase → Edge Functions: създайте функция с име `analyze-meal` и поставете

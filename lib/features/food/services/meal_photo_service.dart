@@ -48,6 +48,41 @@ class HandSize {
   bool get isEmpty => values.isEmpty;
 }
 
+/// Whether an estimate can be true at all.
+enum NutritionCheck {
+  ok,
+
+  /// The calories do not follow from the macros. Normal for alcohol, otherwise
+  /// a reason to look twice.
+  doubtful,
+
+  /// A value is missing or physically impossible; must not be saved.
+  impossible,
+}
+
+/// Values are per 100 g; null means the value is missing or negative.
+NutritionCheck checkNutrition({
+  required double? kcal,
+  required double? protein,
+  required double? carbs,
+  required double? fat,
+}) {
+  if (kcal == null || protein == null || carbs == null || fat == null) {
+    return NutritionCheck.impossible;
+  }
+  // Pure fat, the most energy-dense food, has 900 kcal. The small margins are
+  // for rounding.
+  if (kcal > 905 || protein + carbs + fat > 102) {
+    return NutritionCheck.impossible;
+  }
+  final expected = 4 * protein + 4 * carbs + 9 * fat;
+  final larger = kcal > expected ? kcal : expected;
+  final tolerance = larger * 0.25 > 30 ? larger * 0.25 : 30;
+  return (kcal - expected).abs() > tolerance
+      ? NutritionCheck.doubtful
+      : NutritionCheck.ok;
+}
+
 /// One recognised food. Macros are per 100 g, as in the ingredient library.
 class MealItem {
   final String name;
@@ -58,6 +93,10 @@ class MealItem {
   final double protein;
   final double carbs;
   final double fat;
+  final NutritionCheck check;
+
+  /// More than this in one portion is a typo or a misread photo.
+  static const maxGrams = 5000.0;
 
   const MealItem({
     required this.name,
@@ -68,6 +107,7 @@ class MealItem {
     required this.protein,
     required this.carbs,
     required this.fat,
+    this.check = NutritionCheck.ok,
   });
 
   /// Null when the entry has no name or weight to log.
@@ -75,15 +115,28 @@ class MealItem {
     final name = '${m['name'] ?? ''}'.trim();
     final grams = _num(m['grams']) ?? 0;
     if (name.isEmpty || grams <= 0) return null;
+    final min = _num(m['grams_min']) ?? grams;
+    final max = _num(m['grams_max']) ?? grams;
+    final kcal = _num(m['kcal_per_100g']);
+    final protein = _num(m['protein_per_100g']);
+    final carbs = _num(m['carbs_per_100g']);
+    final fat = _num(m['fat_per_100g']);
     return MealItem(
       name: name,
       grams: grams,
-      gramsMin: _num(m['grams_min']) ?? grams,
-      gramsMax: _num(m['grams_max']) ?? grams,
-      kcal: _num(m['kcal_per_100g']) ?? 0,
-      protein: _num(m['protein_per_100g']) ?? 0,
-      carbs: _num(m['carbs_per_100g']) ?? 0,
-      fat: _num(m['fat_per_100g']) ?? 0,
+      // The range always contains the estimate.
+      gramsMin: min < grams ? min : grams,
+      gramsMax: max > grams ? max : grams,
+      kcal: kcal ?? 0,
+      protein: protein ?? 0,
+      carbs: carbs ?? 0,
+      fat: fat ?? 0,
+      check: checkNutrition(
+        kcal: kcal,
+        protein: protein,
+        carbs: carbs,
+        fat: fat,
+      ),
     );
   }
 
@@ -96,6 +149,7 @@ class MealItem {
     protein: protein,
     carbs: carbs,
     fat: fat,
+    check: check,
   );
 }
 
@@ -117,7 +171,15 @@ class MealAnalysis {
   }
 }
 
-enum MealPhotoError { notConfigured, dailyLimit, signIn, noRuler, busy, failed }
+enum MealPhotoError {
+  notConfigured,
+  dailyLimit,
+  totalLimit,
+  signIn,
+  noRuler,
+  busy,
+  failed,
+}
 
 class MealPhotoException implements Exception {
   final MealPhotoError error;
@@ -129,6 +191,7 @@ class MealPhotoException implements Exception {
     return MealPhotoException(switch (code) {
       'not_configured' => MealPhotoError.notConfigured,
       'daily_limit' => MealPhotoError.dailyLimit,
+      'total_limit' => MealPhotoError.totalLimit,
       'not_signed_in' => MealPhotoError.signIn,
       'busy' => MealPhotoError.busy,
       // 404 without our own code: the function has not been deployed.
