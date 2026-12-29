@@ -1,3 +1,5 @@
+import '../../../core/widgets/cyber_panel.dart';
+import '../../../core/widgets/cyber_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -27,9 +29,9 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
   }
 
   void _showSnack(String msg, {Color? color}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 
   bool _isStrongPassword(String p) {
@@ -95,80 +97,57 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
-
-    return Stack(
-      children: [
-        Scaffold(
-          backgroundColor: bg,
-          appBar: AppBar(title: const Text('Update Password')),
-          body: Center(
+    String t(String en, String bg) => cyberTr(context, en, bg);
+    return Scaffold(
+      appBar: AppBar(title: Text(t('Update password', 'Нова парола'))),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: CyberPanel(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_accountEmail.isNotEmpty) ...[
-                      Text(
-                        'Account: $_accountEmail',
-                        style: const TextStyle(
-                          color: cyan,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    TextField(
+                    Icon(
+                      Icons.lock_reset,
+                      size: 40,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(height: 20),
+                    if (_accountEmail.isNotEmpty) Text(_accountEmail),
+                    CyberTextField(
                       controller: _password,
-                      obscureText: !_showPassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      style:
-                          const TextStyle(color: cyan, fontFamily: 'monospace'),
-                      decoration: InputDecoration(
-                        labelText: 'New Password',
-                        suffixIcon: IconButton(
-                          tooltip: _showPassword ? 'Hide password' : 'Show password',
-                          icon: Icon(
-                            _showPassword ? Icons.visibility_off : Icons.visibility,
-                          ),
-                          onPressed: () =>
-                              setState(() => _showPassword = !_showPassword),
+                      label: t('New password', 'Нова парола'),
+                      obscure: !_showPassword,
+                      enabled: !_busy,
+                      suffix: IconButton(
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
                         ),
+                        onPressed: () =>
+                            setState(() => _showPassword = !_showPassword),
                       ),
-                      textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 12),
-                    TextField(
+                    CyberTextField(
                       controller: _confirm,
-                      obscureText: !_showPassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      style:
-                          const TextStyle(color: cyan, fontFamily: 'monospace'),
-                      decoration:
-                          const InputDecoration(labelText: 'Confirm Password'),
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _busy ? null : _updatePassword(),
+                      label: t('Confirm password', 'Потвърди паролата'),
+                      obscure: !_showPassword,
+                      enabled: !_busy,
+                      onSubmitted: (_) {
+                        if (!_busy) _updatePassword();
+                      },
                     ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: _busy ? null : _updatePassword,
-                        child: _busy
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('UPDATE PASSWORD'),
-                      ),
+                    const SizedBox(height: 20),
+                    CyberButton(
+                      label: t('Update password', 'Нова парола'),
+                      busy: _busy,
+                      icon: Icons.check,
+                      onPressed: _updatePassword,
                     ),
                   ],
                 ),
@@ -176,12 +155,7 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
             ),
           ),
         ),
-        if (_busy) ...[
-          const ModalBarrier(dismissible: false, color: Color(0x99000000)),
-          const Center(child: CircularProgressIndicator()),
-        ],
-      ],
+      ),
     );
   }
 }
-

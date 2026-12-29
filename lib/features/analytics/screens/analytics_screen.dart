@@ -1,3 +1,5 @@
+import '../../../core/widgets/cyber_ui.dart';
+import '../../../core/widgets/cyber_panel.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -30,6 +32,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   List<DailyFuelPoint> _fuel = [];
   List<DailyAdherencePoint> _supps = [];
   List<DailyAdherencePoint> _meds = [];
+  List<Map<String, dynamic>> _vitals = [];
+  bool _vitalsUnavailable = false;
 
   bool _loading = false;
   String? _error;
@@ -38,7 +42,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   void initState() {
     super.initState();
     _repo = AnalyticsRepository(Supabase.instance.client);
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     final now = DateTime.now();
     _rangeEnd = DateTime(now.year, now.month, now.day);
     _rangeStart = _rangeEnd.subtract(const Duration(days: 6));
@@ -71,15 +75,25 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     await _loadAll();
   }
 
-  Future<void> _pickDailyExportDate() async {
+  Future<void> _quickRange(int days) async {
+    final now = DateTime.now();
+    setState(() {
+      _rangeEnd = DateTime(now.year, now.month, now.day);
+      _rangeStart = DateTime(now.year, now.month, now.day - days + 1);
+    });
+    await _loadAll();
+  }
+
+  Future<bool> _pickDailyExportDate() async {
     final picked = await showDatePicker(
       context: context,
       initialDate: _dailyExportDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return false;
     setState(() => _dailyExportDate = picked);
+    return true;
   }
 
   Future<void> _loadAll() async {
@@ -100,8 +114,42 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         rangeStart: _rangeStart,
         rangeEnd: _rangeEnd,
       );
+      List<Map<String, dynamic>> vitals = [];
+      bool vitalsUnavailable = false;
+      try {
+        final uid = _repo.currentUserId;
+        if (uid != null) {
+          final start = DateTime(
+            _rangeStart.year,
+            _rangeStart.month,
+            _rangeStart.day,
+          ).toUtc().toIso8601String();
+          final end = DateTime(
+            _rangeEnd.year,
+            _rangeEnd.month,
+            _rangeEnd.day + 1,
+          ).toUtc().toIso8601String();
+          final client = Supabase.instance.client;
+          for (int offset = 0; ; offset += 500) {
+            final batch = await client
+                .from('symptom_logs')
+                .select('created_at,mood,sleep_hours')
+                .eq('user_id', uid)
+                .gte('created_at', start)
+                .lt('created_at', end)
+                .order('created_at', ascending: false)
+                .range(offset, offset + 499);
+            vitals.addAll(batch);
+            if (batch.length < 500) break;
+          }
+        }
+      } catch (_) {
+        vitalsUnavailable = true;
+      }
       if (!mounted) return;
       setState(() {
+        _vitals = vitals;
+        _vitalsUnavailable = vitalsUnavailable;
         _fuel = fuel;
         _supps = sup;
         _meds = med;
@@ -204,7 +252,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    _printDailyPlan();
+                    _pickDailyExportDate().then((picked) {
+                      if (mounted && picked) _printDailyPlan();
+                    });
                   },
                 ),
                 ListTile(
@@ -297,7 +347,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              interval: 1,
+              interval: math.max(1, (_fuel.length / 6).ceil()).toDouble(),
               getTitlesWidget: (v, m) {
                 final i = v.round();
                 if (i < 0 || i >= _fuel.length) {
@@ -360,6 +410,22 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        CyberMetric(
+          label: cyberTr(
+            context,
+            'Recorded calories in period',
+            'Записани калории за периода',
+          ),
+          value: _fuel
+              .fold<double>(0, (sum, p) => sum + p.calories)
+              .round()
+              .toString(),
+          icon: Icons.local_fire_department_outlined,
+          color: Theme.of(context).colorScheme.primary,
+          detail: 'kcal',
+        ),
+        const SizedBox(height: 12),
+
         Text(
           loc.analyticsConsumedCaloriesTitle,
           style: const TextStyle(
@@ -379,13 +445,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               style: const TextStyle(color: Color(0xFF8A9BAD), fontSize: 11),
             ),
           ),
-        SizedBox(
-          height: 220,
-          child: LineChart(
-            lineData(
-              spots: calSpots,
-              maxY: maxYCal,
-              color: const Color(0xFF00E5E8),
+        CyberChart(
+          child: SizedBox(
+            height: 220,
+            child: LineChart(
+              lineData(
+                spots: calSpots,
+                maxY: maxYCal,
+                color: const Color(0xFF00E5E8),
+              ),
             ),
           ),
         ),
@@ -409,13 +477,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               style: const TextStyle(color: Color(0xFF8A9BAD), fontSize: 11),
             ),
           ),
-        SizedBox(
-          height: 220,
-          child: LineChart(
-            lineData(
-              spots: glSpots,
-              maxY: maxYGl,
-              color: const Color(0xFF88CCFF),
+        CyberChart(
+          child: SizedBox(
+            height: 220,
+            child: LineChart(
+              lineData(
+                spots: glSpots,
+                maxY: maxYGl,
+                color: const Color(0xFF88CCFF),
+              ),
             ),
           ),
         ),
@@ -464,17 +534,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
       groups.add(
         BarChartGroupData(
           x: i,
-          barsSpace: 6,
+          barsSpace: data.length > 30 ? 1 : 6,
           barRods: [
             BarChartRodData(
               toY: t,
-              width: 10,
+              width: math.min(10, math.max(1, 100 / data.length)),
               color: const Color(0xFF4CAF50),
               borderRadius: BorderRadius.zero,
             ),
             BarChartRodData(
               toY: m,
-              width: 10,
+              width: math.min(10, math.max(1, 100 / data.length)),
               color: const Color(0xFFE53935),
               borderRadius: BorderRadius.zero,
             ),
@@ -486,6 +556,29 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: CyberMetric(
+                label: cyberTr(context, 'Taken', 'Приети'),
+                value: data.fold<int>(0, (sum, p) => sum + p.taken).toString(),
+                icon: Icons.check_circle_outline,
+                color: const Color(0xFF39FF88),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: CyberMetric(
+                label: cyberTr(context, 'Missed', 'Пропуснати'),
+                value: data.fold<int>(0, (sum, p) => sum + p.missed).toString(),
+                icon: Icons.event_busy,
+                color: const Color(0xFFFF5277),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
         Text(
           title,
           style: const TextStyle(
@@ -511,63 +604,68 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           ],
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 280,
-          child: BarChart(
-            BarChartData(
-              alignment: BarChartAlignment.spaceAround,
-              maxY: maxY,
-              gridData: FlGridData(
-                show: true,
-                getDrawingHorizontalLine: (v) =>
-                    FlLine(color: const Color(0xFF314453), strokeWidth: 1),
-              ),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(),
-                rightTitles: const AxisTitles(),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 36,
-                    getTitlesWidget: (v, m) => Text(
-                      v.round().toString(),
-                      style: const TextStyle(
-                        color: Color(0xFF8A9BAD),
-                        fontSize: 10,
+        CyberChart(
+          child: SizedBox(
+            height: 280,
+            child: BarChart(
+              BarChartData(
+                alignment: BarChartAlignment.spaceAround,
+                maxY: maxY,
+                gridData: FlGridData(
+                  show: true,
+                  getDrawingHorizontalLine: (v) =>
+                      FlLine(color: const Color(0xFF314453), strokeWidth: 1),
+                ),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(),
+                  rightTitles: const AxisTitles(),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 36,
+                      getTitlesWidget: (v, m) => Text(
+                        v.round().toString(),
+                        style: const TextStyle(
+                          color: Color(0xFF8A9BAD),
+                          fontSize: 10,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    getTitlesWidget: (v, m) {
-                      final i = v.toInt();
-                      if (i < 0 || i >= data.length) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          _shortDay(data[i].day),
-                          style: const TextStyle(
-                            color: Color(0xFF8A9BAD),
-                            fontSize: 10,
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      getTitlesWidget: (v, m) {
+                        final i = v.toInt();
+                        if (i % math.max(1, (data.length / 6).ceil()) != 0) {
+                          return const SizedBox.shrink();
+                        }
+                        if (i < 0 || i >= data.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            _shortDay(data[i].day),
+                            style: const TextStyle(
+                              color: Color(0xFF8A9BAD),
+                              fontSize: 10,
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-              borderData: FlBorderData(
-                show: true,
-                border: const Border(
-                  bottom: BorderSide(color: Color(0xFF314453)),
-                  left: BorderSide(color: Color(0xFF314453)),
+                borderData: FlBorderData(
+                  show: true,
+                  border: const Border(
+                    bottom: BorderSide(color: Color(0xFF314453)),
+                    left: BorderSide(color: Color(0xFF314453)),
+                  ),
                 ),
+                barGroups: groups,
               ),
-              barGroups: groups,
             ),
           ),
         ),
@@ -595,6 +693,125 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     );
   }
 
+  Widget _vitalsTab() {
+    String t(String en, String bg) => cyberTr(context, en, bg);
+    if (_vitalsUnavailable) {
+      return Center(
+        child: Text(
+          t(
+            'Structured mood and sleep data unavailable',
+            'Структурираните данни за сън и настроение не са достъпни',
+          ),
+        ),
+      );
+    }
+    double? sleep(Map<String, dynamic> row) {
+      final v = double.tryParse(row['sleep_hours'].toString());
+      return v != null && v.isFinite && v >= 0 && v <= 24 ? v : null;
+    }
+
+    int? mood(Map<String, dynamic> row) {
+      final v = int.tryParse(row['mood'].toString());
+      return v != null && v >= 0 && v < 4 ? v : null;
+    }
+
+    final sleepValues = _vitals.map(sleep).whereType<double>().toList();
+    final moodValues = _vitals.map(mood).whereType<int>().toList();
+    if (sleepValues.isEmpty && moodValues.isEmpty) {
+      return Center(
+        child: Text(
+          t(
+            'No mood or sleep records in this range',
+            'Няма записи за сън или настроение в периода',
+          ),
+        ),
+      );
+    }
+    final rows = _vitals.where((r) => sleep(r) != null || mood(r) != null);
+    const emoji = ['😢', '😕', '😊', '🤩'];
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        CyberMetric(
+          label: t(
+            'Average logged sleep',
+            'Средна записана продължителност на съня',
+          ),
+          value: sleepValues.isEmpty
+              ? '—'
+              : (sleepValues.reduce((a, b) => a + b) / sleepValues.length)
+                    .toStringAsFixed(1),
+          icon: Icons.bedtime_outlined,
+          color: const Color(0xFFB491FF),
+          detail: t(
+            'Hours · recorded entries only',
+            'Часове · само записани стойности',
+          ),
+        ),
+        const SizedBox(height: 10),
+        CyberPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t('Mood distribution', 'Разпределение на настроенията'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 10),
+              for (int i = 0; i < 4; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Text(emoji[i], style: const TextStyle(fontSize: 24)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: LinearProgressIndicator(
+                          value: moodValues.isEmpty
+                              ? 0
+                              : moodValues.where((m) => m == i).length /
+                                    moodValues.length,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(moodValues.where((m) => m == i).length.toString()),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          t('Recorded entries', 'Записани стойности'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        for (final row in rows)
+          CyberProductCard(
+            child: ListTile(
+              leading: const Icon(Icons.monitor_heart_outlined),
+              title: Text(
+                DateTime.tryParse(row['created_at'].toString()) == null
+                    ? '—'
+                    : _ymd(
+                        DateTime.parse(row['created_at'].toString()).toLocal(),
+                      ),
+              ),
+              subtitle: Text(
+                [
+                  if (sleep(row) != null)
+                    '${t('Sleep', 'Сън')}: ${sleep(row)!.toStringAsFixed(1)} h',
+                  if (mood(row) != null)
+                    '${t('Mood', 'Настроение')}: ${emoji[mood(row)!]}',
+                ].join(' · '),
+              ),
+            ),
+          ),
+        const SizedBox(height: 80),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const bg = Color(0xFF070B12);
@@ -609,6 +826,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         title: Text(l10n.screenReports),
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           labelColor: cyan,
           unselectedLabelColor: const Color(0xFF8A9BAD),
           indicatorColor: cyan,
@@ -616,6 +835,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
             Tab(text: l10n.navFuel),
             Tab(text: l10n.navSupps),
             Tab(text: l10n.navMeds),
+            Tab(text: cyberTr(context, "Vitals", "Витални")),
           ],
         ),
       ),
@@ -680,22 +900,22 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                           ),
                         ),
                         const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: _pickDailyExportDate,
-                          icon: const Icon(Icons.edit_calendar_outlined),
-                          label: Text(
-                            l10n.analyticsDailyPlanPdfDate(
-                              _ymd(_dailyExportDate),
-                            ),
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF88CCFF),
-                            side: const BorderSide(color: Color(0xFF88CCFF)),
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.zero,
-                            ),
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final days in [7, 30, 90, 365])
+                              ChoiceChip(
+                                label: Text(
+                                  '$days ${cyberTr(context, 'd', 'д')}',
+                                ),
+                                selected:
+                                    _rangeEnd.difference(_rangeStart).inDays +
+                                        1 ==
+                                    days,
+                                onSelected: (_) => _quickRange(days),
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -718,6 +938,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                         l10n.analyticsMedAdherenceTitle,
                         sourceLine: l10n.analyticsSourceMedLogs,
                       ),
+                      _vitalsTab(),
                     ],
                   ),
                 ),

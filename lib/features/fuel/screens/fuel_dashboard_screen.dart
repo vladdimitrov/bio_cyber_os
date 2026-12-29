@@ -1,3 +1,4 @@
+import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -645,7 +646,38 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     }
   }
 
-  Future<void> _planMealFlow(String mealType) async {
+  Future<void> _quickPhoto() async {
+    final meal = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              cyberTr(ctx, 'Choose meal', 'Избери хранене'),
+              style: Theme.of(ctx).textTheme.titleLarge,
+            ),
+            for (final meal in [
+              'BREAKFAST',
+              'LUNCH',
+              'DINNER',
+              'EXTRA:SNACK',
+              ..._extraMealsForSelectedDate().where((m) => m != 'EXTRA:SNACK'),
+            ])
+              ListTile(
+                leading: const Icon(Icons.restaurant_outlined),
+                title: Text(localizedMealSectionTitle(context.l10n, meal)),
+                onTap: () => Navigator.pop(ctx, meal),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (meal != null && mounted) await _planMealFlow(meal, scanPhoto: true);
+  }
+
+  Future<void> _planMealFlow(String mealType, {bool scanPhoto = false}) async {
     // Keep this flow silent/non-intrusive: default to current time.
     final now = TimeOfDay.now();
     final day = _startOfSelectedDayLocal();
@@ -669,6 +701,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
           mealType: mealType,
           consumedAtIsoUtc: _isoUtc(consumedLocal),
           planOnly: true,
+          autoScanPhoto: scanPhoto,
         ),
       ),
     );
@@ -881,12 +914,14 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     final lineMac = _lineMacrosForDisplay(record);
     final estimated =
         record.recipeId.isEmpty && (record.ingredient?.isEstimated ?? false);
-    final macroLine = (estimated ? '≈ ' : '') + l10n.fuelMacrosLine(
-      lineMac.p.toStringAsFixed(1),
-      lineMac.c.toStringAsFixed(1),
-      lineMac.f.toStringAsFixed(1),
-      lineMac.cal.round().toString(),
-    );
+    final macroLine =
+        (estimated ? '≈ ' : '') +
+        l10n.fuelMacrosLine(
+          lineMac.p.toStringAsFixed(1),
+          lineMac.c.toStringAsFixed(1),
+          lineMac.f.toStringAsFixed(1),
+          lineMac.cal.round().toString(),
+        );
 
     return Container(
       key: rowKey,
@@ -1130,6 +1165,11 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
       appBar: AppBar(
         title: Text(l10n.screenFuelLog),
         actions: [
+          IconButton(
+            onPressed: _loading ? null : _quickPhoto,
+            icon: const Icon(Icons.photo_camera_outlined),
+            tooltip: l10n.mealPhotoTitle,
+          ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 180),
             switchInCurve: Curves.easeOut,
@@ -1567,7 +1607,6 @@ class _MealLogSectionState extends State<_MealLogSection> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF070B12);
     final l10n = context.l10n;
 
     final entries = widget.entries;
@@ -1602,15 +1641,7 @@ class _MealLogSectionState extends State<_MealLogSection> {
         onTap: onPlanMeal,
         splashColor: const Color(0xFF243340),
         highlightColor: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: bg,
-            border: Border.all(color: const Color(0xFF314453), width: 1),
-            boxShadow: const [
-              BoxShadow(color: Color(0xFF243340), blurRadius: 8),
-            ],
-          ),
+        child: CyberTimeline(
           child: DefaultTextStyle(
             style: const TextStyle(
               color: Color(0xFFE6EDF3),
@@ -1638,6 +1669,11 @@ class _MealLogSectionState extends State<_MealLogSection> {
                       ),
                     ),
                     IconButton(
+                      onPressed: onPlanMeal,
+                      icon: const Icon(Icons.add_circle_outline),
+                      tooltip: cyberTr(context, "Add", "Добави"),
+                    ),
+                    IconButton(
                       onPressed: () => setState(() => _detailed = !_detailed),
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(
@@ -1653,7 +1689,7 @@ class _MealLogSectionState extends State<_MealLogSection> {
                       ),
                       iconSize: 22,
                       icon: Icon(
-                        _detailed ? Icons.visibility_off : Icons.visibility,
+                        _detailed ? Icons.expand_less : Icons.expand_more,
                         size: 22,
                         color: _detailed
                             ? AppColors.cyberGold.withValues(alpha: 0.75)
@@ -2083,6 +2119,7 @@ class _FoodLogSheet extends StatefulWidget {
   final String mealType;
   final String consumedAtIsoUtc;
   final bool planOnly;
+  final bool autoScanPhoto;
   final _DailyRecord? editingRecord;
 
   const _FoodLogSheet({
@@ -2090,6 +2127,7 @@ class _FoodLogSheet extends StatefulWidget {
     required this.mealType,
     required this.consumedAtIsoUtc,
     this.planOnly = false,
+    this.autoScanPhoto = false,
     this.editingRecord,
   });
 
@@ -2145,6 +2183,11 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
       _loading = false;
     } else {
       _loadAll();
+      if (widget.autoScanPhoto) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openMealPhotoFlow();
+        });
+      }
     }
   }
 

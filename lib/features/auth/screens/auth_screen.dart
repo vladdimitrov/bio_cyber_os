@@ -1,3 +1,5 @@
+import '../../../core/widgets/cyber_panel.dart';
+import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,8 +21,7 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen>
-    with SingleTickerProviderStateMixin {
+class _AuthScreenState extends State<AuthScreen> {
   final _username = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -28,20 +29,16 @@ class _AuthScreenState extends State<AuthScreen>
   bool _isLogin = true;
   bool _busy = false;
   bool _showPassword = false;
+
   /// Biometrics are switched on in settings.
   bool _biometricEnabled = false;
+
   /// Biometrics are on and credentials are stored, so quick sign-in works.
   bool _biometricLinked = false;
-
-  late final AnimationController _bioBreath;
 
   @override
   void initState() {
     super.initState();
-    _bioBreath = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
     unawaited(_checkVault());
   }
 
@@ -177,7 +174,9 @@ class _AuthScreenState extends State<AuthScreen>
           );
           if (!mounted) return;
           _showBiometricDiagnosticSnack(
-            StateError('Sign-in did not return a session. Check your password and try again.'),
+            StateError(
+              'Sign-in did not return a session. Check your password and try again.',
+            ),
           );
           return;
         }
@@ -193,14 +192,18 @@ class _AuthScreenState extends State<AuthScreen>
         if (!mounted) return;
         _showBiometricDiagnosticSnack(e);
       } catch (e, st) {
-        debugPrint('DEBUG: AuthScreen._biometricLoginFromVault sign-in error: $e $st');
+        debugPrint(
+          'DEBUG: AuthScreen._biometricLoginFromVault sign-in error: $e $st',
+        );
         if (!mounted) return;
         _showBiometricDiagnosticSnack(e);
       } finally {
         if (mounted) setState(() => _busy = false);
       }
     } on PlatformException catch (e, st) {
-      debugPrint('DEBUG: AuthScreen._biometricLoginFromVault PlatformException: $e $st');
+      debugPrint(
+        'DEBUG: AuthScreen._biometricLoginFromVault PlatformException: $e $st',
+      );
       if (mounted) {
         _showBiometricDiagnosticSnack(e);
       }
@@ -229,30 +232,16 @@ class _AuthScreenState extends State<AuthScreen>
   }
 
   static const _logoAsset = 'assets/images/heart_logo_transparent.png';
-  /// Exact brand spinner gold (#FFD700) — do not substitute with theme tints.
-  static const _spinnerGold = Color(0xFFFFD700);
-  static const _pureBlack = Color(0xFF000000);
-  static const _neonCyan = Color(0xFF00FFFF);
-  static const _bronzeBorder = Color(0xFFB89A5E);
-  static const _bronzeText = Color(0xFFD4BC7E);
-  static const _inputTextStyle = TextStyle(
-    color: _bronzeText,
-    fontFamily: 'monospace',
-  );
-
   void _goToApp() {
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => AppShell(key: AppShell.shellKey),
-      ),
+      MaterialPageRoute<void>(builder: (_) => AppShell(key: AppShell.shellKey)),
       (_) => false,
     );
   }
 
   @override
   void dispose() {
-    _bioBreath.dispose();
     _username.dispose();
     _email.dispose();
     _password.dispose();
@@ -362,479 +351,157 @@ class _AuthScreenState extends State<AuthScreen>
     }
   }
 
-  InputDecoration _authFieldDecoration(String label) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: _bronzeText.withValues(alpha: 0.9)),
-      floatingLabelStyle: const TextStyle(color: _bronzeText),
-      filled: true,
-      fillColor: Colors.black.withValues(alpha: 0.3),
-      enabledBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: _bronzeBorder, width: 1),
-      ),
-      focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: AppColors.cyberGold, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.redAccent.withValues(alpha: 0.9)),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.redAccent.withValues(alpha: 0.95)),
-      ),
-    );
-  }
-
-  Widget _buildStaticHeartLogo() {
-    return Center(
-      child: Image.asset(
-        _logoAsset,
-        height: 292,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.medium,
-      ),
-    );
-  }
-
-  /// Login tab: tappable row re-probes vault; styling reflects creds + biometric setting.
-  Widget _buildBiometricSignInRow() {
-    const gold = AppColors.cyberGold;
-    final muted = AppColors.cyberGold.withValues(alpha: 0.38);
-    final looksEnabled = _biometricLinked;
-    final canTap = !_busy;
-
-    final icon = ScaleTransition(
-      scale: Tween<double>(begin: 0.96, end: 1.0).animate(
-        CurvedAnimation(parent: _bioBreath, curve: Curves.easeInOut),
-      ),
-      child: Icon(
-        Icons.fingerprint,
-        size: 52,
-        color: looksEnabled ? gold : muted,
-        shadows: looksEnabled
-            ? [
-                Shadow(color: gold.withValues(alpha: 0.75), blurRadius: 18),
-                Shadow(color: gold.withValues(alpha: 0.4), blurRadius: 28),
-              ]
-            : null,
-      ),
-    );
-
-    // Standalone icon on black — no bordered button, no decorated container.
-    final button = Center(
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: canTap ? _onBiometricButtonPressed : null,
-          splashColor: gold.withValues(alpha: 0.12),
-          highlightColor: gold.withValues(alpha: 0.06),
-          customBorder: const CircleBorder(),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: icon,
-          ),
-        ),
-      ),
-    );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        button,
-        Visibility(
-          visible: !_biometricLinked,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
-            child: Text(
-              _biometricEnabled
-                  ? _kLinkBiometricsSnack
-                  : _kEnableBiometricsSnack,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.cyberGold.withValues(alpha: 0.82),
-                fontFamily: 'monospace',
-                fontSize: 11,
-                height: 1.45,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _cyberPrimaryButton({
-    required String label,
-    required VoidCallback? onPressed,
-    required bool busy,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(4),
-        child: Ink(
-          height: 54,
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.3),
-            border: Border.all(color: _bronzeBorder, width: 1),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Center(
-            child: busy
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: AppColors.cyberGold,
-                    ),
-                  )
-                : Text(
-                    label.toUpperCase(),
-                    style: const TextStyle(
-                      color: AppColors.cyberGold,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    const frameCyan = Color(0xFF00FFFF);
-    const outerEdgeBlack = Color(0xFF000000);
-    const innerIndigo = Color(0xFF4B0082);
-
-    return Stack(
-      fit: StackFit.expand,
-      clipBehavior: Clip.none,
-      children: [
-        const ColoredBox(color: _pureBlack),
-        Positioned.fill(
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border.all(color: outerEdgeBlack, width: 2),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                clipBehavior: Clip.none,
+    String t(String en, String bg) => cyberTr(context, en, bg);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Mystical neon aura — diffuse cyan field (no Border.all).
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _AuthNeonAuraFramePainter(
-                        cyan: frameCyan,
-                        innerPurple: innerIndigo,
-                      ),
+                  Image.asset(_logoAsset, height: 112, fit: BoxFit.contain),
+                  const SizedBox(height: 12),
+                  Text(
+                    'BIO CYBER OS',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  // Content plate: flat black; edge read comes from painter + shadows only.
-                  Positioned.fill(
-                    child: Container(
-                      margin: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: _pureBlack,
-                        boxShadow: [
-                          BoxShadow(
-                            color: frameCyan.withValues(alpha: 0.28),
-                            blurRadius: 32,
-                            spreadRadius: 4,
+                  const SizedBox(height: 24),
+                  CyberPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SegmentedButton<bool>(
+                          segments: [
+                            ButtonSegment(
+                              value: true,
+                              label: Text(t('Sign in', 'Вход')),
+                            ),
+                            ButtonSegment(
+                              value: false,
+                              label: Text(t('Register', 'Регистрация')),
+                            ),
+                          ],
+                          selected: {_isLogin},
+                          onSelectionChanged: _busy
+                              ? null
+                              : (v) => setState(() => _isLogin = v.first),
+                        ),
+                        const SizedBox(height: 20),
+                        if (!_isLogin) ...[
+                          CyberTextField(
+                            controller: _username,
+                            label: t('Username (optional)', 'Име (по избор)'),
+                            icon: Icons.person_outline,
+                            enabled: !_busy,
                           ),
-                          BoxShadow(
-                            color: frameCyan.withValues(alpha: 0.12),
-                            blurRadius: 48,
-                            spreadRadius: 8,
+                          const SizedBox(height: 12),
+                        ],
+                        CyberTextField(
+                          controller: _email,
+                          label: t('Email', 'Имейл'),
+                          icon: Icons.mail_outline,
+                          keyboardType: TextInputType.emailAddress,
+                          enabled: !_busy,
+                        ),
+                        const SizedBox(height: 12),
+                        CyberTextField(
+                          controller: _password,
+                          label: t('Password', 'Парола'),
+                          icon: Icons.lock_outline,
+                          obscure: !_showPassword,
+                          enabled: !_busy,
+                          suffix: IconButton(
+                            tooltip: t(
+                              'Show or hide password',
+                              'Покажи или скрий паролата',
+                            ),
+                            icon: Icon(
+                              _showPassword
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            onPressed: () =>
+                                setState(() => _showPassword = !_showPassword),
                           ),
-                          BoxShadow(
-                            color: innerIndigo.withValues(alpha: 0.42),
-                            blurRadius: 22,
-                            spreadRadius: -6,
-                          ),
-                          BoxShadow(
-                            color: innerIndigo.withValues(alpha: 0.22),
-                            blurRadius: 28,
-                            spreadRadius: -8,
+                          onSubmitted: (_) {
+                            if (!_busy && _isLogin) _submit();
+                          },
+                        ),
+                        if (!_isLogin) ...[
+                          const SizedBox(height: 12),
+                          CyberTextField(
+                            controller: _confirmPassword,
+                            label: t('Confirm password', 'Потвърди паролата'),
+                            obscure: !_showPassword,
+                            enabled: !_busy,
+                            onSubmitted: (_) {
+                              if (!_busy) _submit();
+                            },
                           ),
                         ],
-                      ),
-                      child: Scaffold(
-                  backgroundColor: _pureBlack,
-                  resizeToAvoidBottomInset: true,
-                  body: Theme(
-                    data: Theme.of(context).copyWith(
-                      scaffoldBackgroundColor: _pureBlack,
-                      canvasColor: _pureBlack,
-                      colorScheme: Theme.of(context).colorScheme.copyWith(
-                        surface: _pureBlack,
-                        onSurface: _bronzeText,
-                        outline: _bronzeBorder,
-                      ),
-                    ),
-                    child: SafeArea(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return SingleChildScrollView(
-                            padding: const EdgeInsets.symmetric(horizontal: 22),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minWidth: constraints.maxWidth,
-                                minHeight: constraints.maxHeight,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  const SizedBox(height: 28),
-                                  _buildStaticHeartLogo(),
-                                  const SizedBox(height: 88),
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 440,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        if (!_isLogin) ...[
-                                          TextField(
-                                            controller: _username,
-                                            style: _inputTextStyle,
-                                            cursorColor: AppColors.cyberGold,
-                                            decoration: _authFieldDecoration(
-                                              'Username (Optional)',
-                                            ),
-                                            textInputAction:
-                                                TextInputAction.next,
-                                          ),
-                                          const SizedBox(height: 14),
-                                        ],
-                                        TextField(
-                                          controller: _email,
-                                          keyboardType:
-                                              TextInputType.emailAddress,
-                                          style: _inputTextStyle,
-                                          cursorColor: AppColors.cyberGold,
-                                          decoration: _authFieldDecoration(
-                                            'Email',
-                                          ),
-                                          textInputAction: TextInputAction.next,
-                                        ),
-                                        const SizedBox(height: 14),
-                                        TextField(
-                                          controller: _password,
-                                          obscureText: !_showPassword,
-                                          autocorrect: false,
-                                          enableSuggestions: false,
-                                          style: _inputTextStyle,
-                                          cursorColor: AppColors.cyberGold,
-                                          decoration: _authFieldDecoration(
-                                            'Password',
-                                          ).copyWith(
-                                            suffixIcon: IconButton(
-                                              tooltip: _showPassword ? 'Hide password' : 'Show password',
-                                              icon: Icon(
-                                                _showPassword ? Icons.visibility_off : Icons.visibility,
-                                              ),
-                                              onPressed: () =>
-                                                  setState(() => _showPassword = !_showPassword),
-                                            ),
-                                          ),
-                                          textInputAction: _isLogin
-                                              ? TextInputAction.done
-                                              : TextInputAction.next,
-                                          onSubmitted: (_) =>
-                                              (_busy || !_isLogin)
-                                              ? null
-                                              : _submit(),
-                                        ),
-                                        if (!_isLogin) ...[
-                                          const SizedBox(height: 14),
-                                          TextField(
-                                            controller: _confirmPassword,
-                                            obscureText: !_showPassword,
-                                            autocorrect: false,
-                                            enableSuggestions: false,
-                                            style: _inputTextStyle,
-                                            cursorColor: AppColors.cyberGold,
-                                            decoration: _authFieldDecoration(
-                                              'Confirm Password',
-                                            ),
-                                            onSubmitted: (_) =>
-                                                _busy ? null : _submit(),
-                                            textInputAction:
-                                                TextInputAction.done,
-                                          ),
-                                        ],
-                                        if (_isLogin) ...[
-                                          const SizedBox(height: 20),
-                                          _buildBiometricSignInRow(),
-                                          const SizedBox(height: 18),
-                                          Align(
-                                            alignment: Alignment.centerRight,
-                                            child: TextButton(
-                                              onPressed: _busy
-                                                  ? null
-                                                  : () {
-                                                      Navigator.of(
-                                                        context,
-                                                      ).push(
-                                                        MaterialPageRoute<void>(
-                                                          builder: (_) =>
-                                                              const ForgotPasswordScreen(),
-                                                        ),
-                                                      );
-                                                    },
-                                              style: TextButton.styleFrom(
-                                                foregroundColor: _neonCyan,
-                                                padding: EdgeInsets.zero,
-                                                minimumSize: Size.zero,
-                                                tapTargetSize:
-                                                    MaterialTapTargetSize
-                                                        .shrinkWrap,
-                                              ),
-                                              child: const Text(
-                                                'Forgot Password?',
-                                                style: TextStyle(
-                                                  fontFamily: 'monospace',
-                                                  decoration:
-                                                      TextDecoration.underline,
-                                                  decorationColor: _neonCyan,
-                                                  shadows: [
-                                                    Shadow(
-                                                      color: _neonCyan,
-                                                      blurRadius: 12,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                        const SizedBox(height: 22),
-                                        _cyberPrimaryButton(
-                                          label: _isLogin
-                                              ? 'LOG IN'
-                                              : 'CREATE ACCOUNT',
-                                          onPressed: _busy ? null : _submit,
-                                          busy: _busy,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 40),
-                                  Center(
-                                    child: TextButton(
-                                      onPressed: _busy
-                                          ? null
-                                          : () => setState(
-                                              () => _isLogin = !_isLogin,
-                                            ),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: _neonCyan,
-                                      ),
-                                      child: Text(
-                                        _isLogin
-                                            ? 'Need an account? Sign up'
-                                            : 'Have an account? Log in',
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontFamily: 'monospace',
-                                          decoration: TextDecoration.underline,
-                                          decorationColor: _neonCyan,
-                                          shadows: [
-                                            Shadow(
-                                              color: _neonCyan,
-                                              blurRadius: 14,
-                                            ),
-                                          ],
-                                        ),
+                        if (_isLogin)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            const ForgotPasswordScreen(),
                                       ),
                                     ),
-                                  ),
-                                  SizedBox(
-                                    height:
-                                        MediaQuery.paddingOf(context).bottom +
-                                        20,
-                                  ),
-                                ],
+                              child: Text(
+                                t('Forgot password?', 'Забравена парола?'),
                               ),
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        const SizedBox(height: 12),
+                        CyberButton(
+                          label: _isLogin
+                              ? t('Sign in', 'Вход')
+                              : t('Create account', 'Създай профил'),
+                          onPressed: _submit,
+                          busy: _busy,
+                          icon: Icons.arrow_forward,
+                        ),
+                        if (_isLogin) ...[
+                          const SizedBox(height: 12),
+                          CyberButton(
+                            label: t('Biometric sign-in', 'Биометричен вход'),
+                            primary: false,
+                            icon: Icons.fingerprint,
+                            onPressed: _busy ? null : _onBiometricButtonPressed,
+                          ),
+                          if (!_biometricLinked)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                _biometricEnabled
+                                    ? _kLinkBiometricsSnack
+                                    : _kEnableBiometricsSnack,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                        ],
+                      ],
                     ),
                   ),
-                ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
-    ),
-        ),
-        if (_busy) ...[
-          const ModalBarrier(dismissible: false, color: Color(0x99000000)),
-          Center(
-            child: CircularProgressIndicator(
-              color: _spinnerGold,
-            ),
-          ),
-        ],
-      ],
     );
-  }
-}
-
-/// Mystical neon frame: diffuse outer cyan (#00FFFF) + soft inner indigo (#4B0082).
-/// Uses blurred strokes only — no `Border.all` on the aura path.
-class _AuthNeonAuraFramePainter extends CustomPainter {
-  _AuthNeonAuraFramePainter({
-    required this.cyan,
-    required this.innerPurple,
-  });
-
-  final Color cyan;
-  final Color innerPurple;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final outer = Offset.zero & size;
-
-    void haze(
-      Rect r,
-      Color color,
-      double blurSigma,
-      double strokeWidth,
-      double opacity,
-    ) {
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..color = color.withValues(alpha: opacity)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blurSigma);
-      canvas.drawRect(r, paint);
-    }
-
-    // Outer energy field — cyan, wide blur (layers build a soft halo).
-    haze(outer, cyan, 30, 8, 0.2);
-    haze(outer.deflate(4), cyan, 24, 5, 0.14);
-    haze(outer.deflate(8), cyan, 18, 3, 0.09);
-
-    // Inner veil — deep purple, tighter blur (reads as inner rim glow).
-    const inset = 12.0;
-    final inner = outer.deflate(inset);
-    haze(inner, innerPurple, 16, 2, 0.48);
-    haze(inner.deflate(2), innerPurple, 12, 1, 0.3);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AuthNeonAuraFramePainter oldDelegate) {
-    return oldDelegate.cyan != cyan || oldDelegate.innerPurple != innerPurple;
   }
 }

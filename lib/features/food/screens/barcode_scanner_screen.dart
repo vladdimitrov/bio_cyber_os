@@ -1,3 +1,4 @@
+import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -208,42 +209,28 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
         context: context,
         barrierDismissible: false,
         builder: (ctx) {
-          const bg = Color(0xFF070B12);
-          const gold = AppColors.cyberGold;
-          return AlertDialog(
-            backgroundColor: bg,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.zero,
-            ),
+          return CyberDialog(
             title: Text(
-              'ADD TO LIBRARY?',
-              style: TextStyle(color: gold, fontFamily: 'monospace'),
+              cyberTr(ctx, 'Add to library?', 'Добавяне в библиотеката?'),
             ),
             content: Text(
               name.isEmpty
-                  ? 'A product was found for this barcode. Add it to your library?'
-                  : 'Found: $name\n\nAdd to your library?',
-              style: const TextStyle(
-                color: Color(0xFFE6EDF3),
-
-                fontSize: 13,
-                height: 1.35,
-              ),
+                  ? cyberTr(
+                      ctx,
+                      'Product found for this barcode. Add it?',
+                      'Намерен е продукт за този баркод. Да го добавим?',
+                    )
+                  : name,
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text(
-                  'CANCEL',
-                  style: TextStyle(color: Color(0xFF88CCFF)),
-                ),
+                child: Text(ctx.l10n.cancel),
               ),
-              TextButton(
+              CyberButton(
+                label: cyberTr(ctx, 'Add', 'Добави'),
+                icon: Icons.add,
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text(
-                  'ADD',
-                  style: TextStyle(color: gold, fontWeight: FontWeight.w800),
-                ),
               ),
             ],
           );
