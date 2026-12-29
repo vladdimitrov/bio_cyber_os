@@ -1,3 +1,5 @@
+import '../../../core/widgets/product_photo.dart';
+import '../../../core/services/product_photo.dart';
 import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 
@@ -213,14 +215,26 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
             title: Text(
               cyberTr(ctx, 'Add to library?', 'Добавяне в библиотеката?'),
             ),
-            content: Text(
-              name.isEmpty
-                  ? cyberTr(
-                      ctx,
-                      'Product found for this barcode. Add it?',
-                      'Намерен е продукт за този баркод. Да го добавим?',
-                    )
-                  : name,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (catalogPhotoUrl(data['image_url']) != null)
+                  ProductPhoto(
+                    url: catalogPhotoUrl(data['image_url']),
+                    size: 130,
+                    showSource: true,
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  name.isEmpty
+                      ? cyberTr(
+                          ctx,
+                          'Product found for this barcode. Add it?',
+                          'Намерен е продукт за този баркод. Да го добавим?',
+                        )
+                      : name,
+                ),
+              ],
             ),
             actions: [
               TextButton(

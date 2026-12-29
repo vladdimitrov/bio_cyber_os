@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'open_food_facts_service.dart';
+import 'product_photo.dart';
 
 /// Mirrors library barcode tabs for conditional OpenFDA / DSLD lookups.
 enum GlobalBarcodeLibraryTab { ingredients, supplements, medications }
@@ -13,6 +14,8 @@ class GlobalCatalogProduct {
   final String sourceLabel;
   final String name;
   final String? brand;
+  final String? imageUrl;
+
   /// Combined text used for protocol keyword scan and persistence.
   final String ingredientsSearchText;
   final double calories;
@@ -25,6 +28,7 @@ class GlobalCatalogProduct {
     required this.sourceLabel,
     required this.name,
     required this.brand,
+    this.imageUrl,
     required this.ingredientsSearchText,
     required this.calories,
     required this.proteins,
@@ -39,6 +43,7 @@ class GlobalCatalogProduct {
       'source_label': sourceLabel,
       'name': name,
       'brand': brand ?? '',
+      'image_url': imageUrl,
       'ingredients_text': ingredientsSearchText,
       'calories': calories,
       'proteins': proteins,
@@ -57,6 +62,7 @@ class GlobalCatalogProduct {
       sourceLabel: 'Open Food Facts',
       name: name,
       brand: brand.isEmpty ? null : brand,
+      imageUrl: catalogPhotoUrl(m['image_url']),
       ingredientsSearchText: ing,
       calories: _asDouble(m['calories']),
       proteins: _asDouble(m['proteins']),
@@ -84,7 +90,9 @@ class GlobalBarcodeLookupService {
     if (code.isEmpty) return null;
 
     final offMap = await OpenFoodFactsService.fetchByBarcode(code);
-    final off = offMap == null ? null : GlobalCatalogProduct.fromOpenFoodFactsMap(offMap);
+    final off = offMap == null
+        ? null
+        : GlobalCatalogProduct.fromOpenFoodFactsMap(offMap);
     if (off != null) return off;
 
     if (tab == GlobalBarcodeLibraryTab.medications) {
@@ -100,13 +108,16 @@ class GlobalBarcodeLookupService {
     return null;
   }
 
-  static Future<GlobalCatalogProduct?> _openFdaByProductCode(String code) async {
+  static Future<GlobalCatalogProduct?> _openFdaByProductCode(
+    String code,
+  ) async {
     final digits = code.replaceAll(RegExp(r'\D'), '');
     final queries = <String>{
       'openfda.upc:$code',
       if (digits.isNotEmpty) 'openfda.upc:$digits',
       if (digits.length == 12) 'openfda.upc:0$digits',
-      if (digits.length == 13 && digits.startsWith('0')) 'openfda.upc:${digits.substring(1)}',
+      if (digits.length == 13 && digits.startsWith('0'))
+        'openfda.upc:${digits.substring(1)}',
     };
 
     for (final q in queries) {
@@ -118,10 +129,7 @@ class GlobalBarcodeLookupService {
 
   static Future<GlobalCatalogProduct?> _openFdaRequest(String search) async {
     final uri = Uri.parse('https://api.fda.gov/drug/label.json').replace(
-      queryParameters: <String, String>{
-        'search': search,
-        'limit': '1',
-      },
+      queryParameters: <String, String>{'search': search, 'limit': '1'},
     );
     try {
       final res = await http.get(uri).timeout(const Duration(seconds: 14));
@@ -141,7 +149,9 @@ class GlobalBarcodeLookupService {
 
   static GlobalCatalogProduct? _parseOpenFdaLabel(Map<String, dynamic> label) {
     final openfda = label['openfda'];
-    final of = (openfda is Map<String, dynamic>) ? openfda : const <String, dynamic>{};
+    final of = (openfda is Map<String, dynamic>)
+        ? openfda
+        : const <String, dynamic>{};
 
     String firstStrList(String key) {
       final v = of[key];
@@ -185,10 +195,15 @@ class GlobalBarcodeLookupService {
     );
   }
 
-  static Future<GlobalCatalogProduct?> _nihDsldByBarcodeOrSearch(String code) async {
+  static Future<GlobalCatalogProduct?> _nihDsldByBarcodeOrSearch(
+    String code,
+  ) async {
     final digits = code.replaceAll(RegExp(r'\D'), '');
     for (final q in <String>{code, if (digits.isNotEmpty) digits}) {
-      final id = await _dsldSearchBestId(q, preferSku: digits.isNotEmpty ? digits : code);
+      final id = await _dsldSearchBestId(
+        q,
+        preferSku: digits.isNotEmpty ? digits : code,
+      );
       if (id == null) continue;
       final detail = await _dsldFetchLabel(id);
       if (detail == null) continue;
@@ -198,14 +213,18 @@ class GlobalBarcodeLookupService {
     return null;
   }
 
-  static Future<String?> _dsldSearchBestId(String query, {required String preferSku}) async {
-    final uri = Uri.parse('https://api.ods.od.nih.gov/dsld/v8/search-filter').replace(
-      queryParameters: <String, String>{
-        'q': query,
-        'from': '0',
-        'size': '12',
-      },
-    );
+  static Future<String?> _dsldSearchBestId(
+    String query, {
+    required String preferSku,
+  }) async {
+    final uri = Uri.parse('https://api.ods.od.nih.gov/dsld/v8/search-filter')
+        .replace(
+          queryParameters: <String, String>{
+            'q': query,
+            'from': '0',
+            'size': '12',
+          },
+        );
     try {
       final res = await http.get(uri).timeout(const Duration(seconds: 14));
       if (res.statusCode != 200) return null;

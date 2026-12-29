@@ -1,3 +1,5 @@
+import '../../../core/services/product_photo.dart';
+import '../../../core/widgets/product_photo.dart';
 import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 
@@ -214,6 +216,15 @@ Future<bool> _showExternalCatalogImportDialog(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (product.imageUrl != null)
+                Center(
+                  child: ProductPhoto(
+                    url: product.imageUrl,
+                    size: 130,
+                    showSource: true,
+                  ),
+                ),
+              const SizedBox(height: 8),
               Text(
                 product.sourceLabel.toUpperCase(),
                 style: const TextStyle(
@@ -730,7 +741,6 @@ class _MedsTabState extends State<_MedsTab> {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00E5E8);
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
@@ -787,9 +797,10 @@ class _MedsTabState extends State<_MedsTab> {
 
                 return CyberProductCard(
                   child: ListTile(
-                    leading: const Icon(
-                      Icons.medication_liquid_outlined,
-                      color: cyan,
+                    leading: ProductPhoto(
+                      url: catalogPhotoUrl(r['image_url']),
+                      path: r['photo_path']?.toString(),
+                      fallback: Icons.medication_liquid_outlined,
                     ),
                     title: Text(
                       name,
@@ -863,10 +874,17 @@ class _MedsTabState extends State<_MedsTab> {
                                     _future = Future.value(_rows);
                                   });
                                   try {
-                                    await _client
+                                    final deleted = await _client
                                         .from('medications')
                                         .delete()
-                                        .eq('id', r['id']);
+                                        .eq('id', r['id'])
+                                        .select('id');
+                                    if (deleted.isNotEmpty) {
+                                      await removeOwnedProductPhoto(
+                                        _client,
+                                        r['photo_path'],
+                                      );
+                                    }
                                     if (mounted) _refresh();
                                   } on PostgrestException catch (e) {
                                     if (!mounted) return;
@@ -1130,9 +1148,10 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                     !isSystem && uid != null && ownerId.toString() == uid;
                 return CyberProductCard(
                   child: ListTile(
-                    leading: Icon(
-                      Icons.inventory_2_outlined,
-                      color: Theme.of(context).colorScheme.primary,
+                    leading: ProductPhoto(
+                      url: catalogPhotoUrl(r['image_url']),
+                      path: r['photo_path']?.toString(),
+                      fallback: Icons.restaurant_outlined,
                     ),
                     title: Text(
                       name,
@@ -1230,10 +1249,17 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                                   );
                                   if (!ok) return;
                                   try {
-                                    await _client
+                                    final deleted = await _client
                                         .from('ingredients')
                                         .delete()
-                                        .eq('id', id);
+                                        .eq('id', id)
+                                        .select('id');
+                                    if (deleted.isNotEmpty) {
+                                      await removeOwnedProductPhoto(
+                                        _client,
+                                        r['photo_path'],
+                                      );
+                                    }
                                     if (!mounted) return;
                                     setState(() {
                                       _future = _load();
@@ -1415,9 +1441,10 @@ class _RecipesTabState extends State<_RecipesTab> {
                     !isSystem && uid != null && ownerId.toString() == uid;
                 return CyberProductCard(
                   child: ListTile(
-                    leading: Icon(
-                      Icons.inventory_2_outlined,
-                      color: Theme.of(context).colorScheme.primary,
+                    leading: ProductPhoto(
+                      url: catalogPhotoUrl(r['image_url']),
+                      path: r['photo_path']?.toString(),
+                      fallback: Icons.menu_book_outlined,
                     ),
                     title: Text(
                       name,
@@ -1561,10 +1588,17 @@ class _RecipesTabState extends State<_RecipesTab> {
                                         .toList(growable: false);
                                     _future = Future.value(_rows);
                                   });
-                                  await _client
+                                  final deleted = await _client
                                       .from('recipes')
                                       .delete()
-                                      .eq('id', id);
+                                      .eq('id', id)
+                                      .select('id');
+                                  if (deleted.isNotEmpty) {
+                                    await removeOwnedProductPhoto(
+                                      _client,
+                                      r['photo_path'],
+                                    );
+                                  }
                                   _refresh();
                                   widget.onChanged();
                                 })();
@@ -1746,9 +1780,10 @@ class _SupplementsTabState extends State<_SupplementsTab> {
 
                 return CyberProductCard(
                   child: ListTile(
-                    leading: Icon(
-                      Icons.inventory_2_outlined,
-                      color: Theme.of(context).colorScheme.primary,
+                    leading: ProductPhoto(
+                      url: catalogPhotoUrl(r['image_url']),
+                      path: r['photo_path']?.toString(),
+                      fallback: Icons.medication_outlined,
                     ),
                     title: Text(
                       label,
@@ -1847,10 +1882,17 @@ class _SupplementsTabState extends State<_SupplementsTab> {
                                     _future = Future.value(_rows);
                                   });
                                   try {
-                                    await _client
+                                    final deleted = await _client
                                         .from('supplements')
                                         .delete()
-                                        .eq('id', r['id']);
+                                        .eq('id', r['id'])
+                                        .select('id');
+                                    if (deleted.isNotEmpty) {
+                                      await removeOwnedProductPhoto(
+                                        _client,
+                                        r['photo_path'],
+                                      );
+                                    }
                                     if (mounted) _refresh();
                                   } on PostgrestException catch (e) {
                                     if (!mounted) return;
@@ -1954,6 +1996,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
   int _allergenLevel = 1;
 
   bool _saving = false;
+  late final ProductPhotoDraft _photo;
 
   bool get _showBrandAndLabelFields =>
       widget.catalogProduct != null || widget.existing != null;
@@ -1972,6 +2015,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
     super.initState();
     final e = widget.existing;
     final cat = widget.catalogProduct;
+    _photo = ProductPhotoDraft(e, catalogUrl: cat?['image_url']);
 
     if (e != null) {
       _name = TextEditingController(text: (e['name'] ?? '').toString());
@@ -2044,10 +2088,12 @@ class _IngredientDialogState extends State<_IngredientDialog> {
 
   Future<void> _save() async {
     final form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
+    if (_photo.picking || _saving || form == null || !form.validate()) return;
     setState(() => _saving = true);
     try {
+      final photoFields = await _photo.prepare(_client);
       final payload = {
+        ...photoFields,
         'name': _name.text.trim(),
         'calories_per_100g': _d(_cal.text),
         'protein_per_100g': _d(_p.text),
@@ -2098,9 +2144,11 @@ class _IngredientDialogState extends State<_IngredientDialog> {
           ingredientsList: _ingredientsLabel.text,
         );
       }
+      await _photo.commit(_client, photoFields);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
+      await _photo.rollback(_client);
       if (!mounted) return;
       _showSaveError(context, e);
     } finally {
@@ -2130,6 +2178,14 @@ class _IngredientDialogState extends State<_IngredientDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ProductPhotoEditor(
+                draft: _photo,
+                barcode:
+                    (widget.existing?['barcode'] ?? widget.prefilledBarcode)
+                        ?.toString(),
+                enabled: !_saving,
+                onChanged: () => setState(() {}),
+              ),
               TextFormField(
                 controller: _name,
                 style: const TextStyle(fontFamily: 'monospace'),
@@ -2254,7 +2310,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
           child: const Text('CANCEL'),
         ),
         TextButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving || _photo.picking ? null : _save,
           child: _saving ? const Text('...') : const Text('SAVE'),
         ),
       ],
@@ -2300,6 +2356,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
   int _allergenLevel = 1;
 
   bool _saving = false;
+  late final ProductPhotoDraft _photo;
   bool _barcodeBusy = false;
 
   bool get _showBrandAndLabelFields =>
@@ -2310,6 +2367,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
     super.initState();
     final e = widget.existing;
     final cat = widget.catalogProduct;
+    _photo = ProductPhotoDraft(e, catalogUrl: cat?['image_url']);
     _name = TextEditingController(text: (e?['name'] ?? '').toString());
     if (e == null &&
         cat != null &&
@@ -2389,6 +2447,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
       if (hit != null) {
         final name = hit.name.trim();
         if (name.isNotEmpty) _name.text = name;
+        _photo.chooseCatalog(hit.imageUrl);
         _brand.text = (hit.brand ?? '').trim();
         _ingredientsLabel.text = hit.ingredientsSearchText.trim();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2408,12 +2467,14 @@ class _SupplementDialogState extends State<_SupplementDialog> {
 
   Future<void> _save() async {
     final form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
+    if (_photo.picking || _saving || form == null || !form.validate()) return;
     setState(() => _saving = true);
     try {
+      final photoFields = await _photo.prepare(_client);
       final id = widget.existing?['id'];
       if (id != null && id.toString().isNotEmpty) {
         final payload = {
+          ...photoFields,
           'name': _name.text.trim(),
           if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
           'is_gluten_free': _glutenFree,
@@ -2431,6 +2492,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
       } else {
         final uid = _client.auth.currentUser?.id;
         final base = {
+          ...photoFields,
           'name': _name.text.trim(),
           'daily_dosage': _d(_dosage.text),
           'unit_type': _unit,
@@ -2449,9 +2511,11 @@ class _SupplementDialogState extends State<_SupplementDialog> {
           ingredientsList: _ingredientsLabel.text,
         );
       }
+      await _photo.commit(_client, photoFields);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
+      await _photo.rollback(_client);
       if (!mounted) return;
       _showSaveError(context, e);
     } finally {
@@ -2483,6 +2547,12 @@ class _SupplementDialogState extends State<_SupplementDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ProductPhotoEditor(
+                draft: _photo,
+                barcode: _barcode,
+                enabled: !_saving,
+                onChanged: () => setState(() {}),
+              ),
               TextFormField(
                 controller: _name,
                 style: const TextStyle(fontFamily: 'monospace'),
@@ -2611,7 +2681,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
           child: const Text('CANCEL'),
         ),
         TextButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving || _photo.picking ? null : _save,
           child: _saving ? const Text('...') : const Text('SAVE'),
         ),
       ],
@@ -2642,6 +2712,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
   late final TextEditingController _ingredientsLabel;
   String? _barcode;
   bool _saving = false;
+  late final ProductPhotoDraft _photo;
   bool _barcodeBusy = false;
 
   bool get _showBrandAndLabelFields =>
@@ -2652,6 +2723,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
     super.initState();
     final e = widget.existing;
     final cat = widget.catalogProduct;
+    _photo = ProductPhotoDraft(e, catalogUrl: cat?['image_url']);
     _name = TextEditingController(text: (e?['name'] ?? '').toString());
     if (e == null &&
         cat != null &&
@@ -2703,6 +2775,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
       if (hit != null) {
         final name = hit.name.trim();
         if (name.isNotEmpty) _name.text = name;
+        _photo.chooseCatalog(hit.imageUrl);
         _brand.text = (hit.brand ?? '').trim();
         _ingredientsLabel.text = hit.ingredientsSearchText.trim();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2722,12 +2795,14 @@ class _MedicationDialogState extends State<_MedicationDialog> {
 
   Future<void> _save() async {
     final form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
+    if (_photo.picking || _saving || form == null || !form.validate()) return;
     setState(() => _saving = true);
     try {
+      final photoFields = await _photo.prepare(_client);
       final id = widget.existing?['id'];
       if (id != null && id.toString().isNotEmpty) {
         final payload = {
+          ...photoFields,
           'name': _name.text.trim(),
           if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
         };
@@ -2742,6 +2817,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
       } else {
         final uid = _client.auth.currentUser?.id;
         final base = {
+          ...photoFields,
           'name': _name.text.trim(),
           if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
           'user_id': uid,
@@ -2754,9 +2830,11 @@ class _MedicationDialogState extends State<_MedicationDialog> {
           ingredientsList: _ingredientsLabel.text,
         );
       }
+      await _photo.commit(_client, photoFields);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
+      await _photo.rollback(_client);
       if (!mounted) return;
       _showSaveError(context, e);
     } finally {
@@ -2770,6 +2848,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
     const gold = AppColors.cyberGold;
     final title = widget.existing == null ? 'ADD MED' : 'EDIT MED';
     return AlertDialog(
+      scrollable: true,
       backgroundColor: bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       title: Text(
@@ -2784,6 +2863,12 @@ class _MedicationDialogState extends State<_MedicationDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ProductPhotoEditor(
+              draft: _photo,
+              barcode: _barcode,
+              enabled: !_saving,
+              onChanged: () => setState(() {}),
+            ),
             TextFormField(
               controller: _name,
               style: const TextStyle(fontFamily: 'monospace'),
@@ -2840,7 +2925,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
           child: const Text('CANCEL'),
         ),
         TextButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving || _photo.picking ? null : _save,
           child: _saving ? const Text('...') : const Text('SAVE'),
         ),
       ],
@@ -2865,6 +2950,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
 
   bool _loadingIngredients = true;
   bool _saving = false;
+  late final ProductPhotoDraft _photo;
   bool _nameMissing = false;
   List<Map<String, dynamic>> _ingredients = const [];
   Map<String, dynamic>? _selectedIngredient;
@@ -2878,6 +2964,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   @override
   void initState() {
     super.initState();
+    _photo = ProductPhotoDraft(widget.existingRecipe);
     _grams.addListener(_onGramsChanged);
     _name.text = (widget.existingRecipe?['name'] ?? '').toString();
     _loadIngredients();
@@ -3142,6 +3229,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   }
 
   Future<void> _saveRecipe() async {
+    if (_saving || _photo.picking) return;
     final recipeName = _name.text.trim();
     if (recipeName.isEmpty) {
       if (!mounted) return;
@@ -3166,7 +3254,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
     }
 
     setState(() => _saving = true);
+    bool photoLinked = false;
     try {
+      final photoFields = await _photo.prepare(_client);
       final existing = widget.existingRecipe;
       final existingId = existing?['id'];
 
@@ -3175,9 +3265,11 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
         final uid = _client.auth.currentUser?.id;
         final recipeResponse = await _client
             .from('recipes')
-            .insert({'name': recipeName, 'user_id': uid})
+            .insert({'name': recipeName, 'user_id': uid, ...photoFields})
             .select('id')
             .single();
+        photoLinked = true;
+        await _photo.commit(_client, photoFields);
         final realRecipeId = recipeResponse['id'];
 
         for (final item in List<Map<String, dynamic>>.from(
@@ -3193,8 +3285,10 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
         // EDIT RECIPE (strict sequence)
         await _client
             .from('recipes')
-            .update({'name': recipeName})
+            .update({'name': recipeName, ...photoFields})
             .eq('id', existingId);
+        photoLinked = true;
+        await _photo.commit(_client, photoFields);
 
         await _client
             .from('recipe_ingredients')
@@ -3215,6 +3309,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
+      if (!photoLinked) await _photo.rollback(_client);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -3261,6 +3356,41 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          await showModalBottomSheet<void>(
+                            context: context,
+                            builder: (ctx) => SafeArea(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: StatefulBuilder(
+                                  builder: (ctx, refresh) => ProductPhotoEditor(
+                                    draft: _photo,
+                                    enabled: true,
+                                    onChanged: () {
+                                      refresh(() {});
+                                      if (mounted) setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                          if (mounted) setState(() {});
+                        },
+                  icon: ProductPhoto(
+                    url: _photo.remote,
+                    path: _photo.path,
+                    bytes: _photo.bytes,
+                    size: 32,
+                    fallback: Icons.photo_camera_outlined,
+                  ),
+                  label: Text(
+                    cyberTr(context, "Recipe photo", "Снимка на рецептата"),
+                  ),
+                ),
                 TextField(
                   controller: _name,
                   onChanged: (_) {
@@ -3513,7 +3643,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _saving ? null : _saveRecipe,
+                    onPressed: _saving || _photo.picking ? null : _saveRecipe,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: cyan,
                       foregroundColor: Colors.black,

@@ -1,3 +1,4 @@
+import '../../../core/services/product_photo.dart';
 import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 
@@ -1527,6 +1528,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
   int _requestId = 0;
   bool _barcodeBusy = false;
   String? _pendingBarcode;
+  String? _pendingPhotoUrl, _pendingPhotoName;
 
   @override
   void initState() {
@@ -1616,6 +1618,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
         final payload = <String, dynamic>{
           'name': name,
           'user_id': uid,
+          if (_pendingPhotoUrl != null && _pendingPhotoName == name)
+            'image_url': _pendingPhotoUrl,
           if ((_pendingBarcode ?? '').trim().isNotEmpty)
             'barcode': _pendingBarcode,
         };
@@ -1624,6 +1628,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
         final payload = <String, dynamic>{
           'name': name,
           'user_id': uid,
+          if (_pendingPhotoUrl != null && _pendingPhotoName == name)
+            'image_url': _pendingPhotoUrl,
           if ((_pendingBarcode ?? '').trim().isNotEmpty)
             'barcode': _pendingBarcode,
         };
@@ -1631,6 +1637,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
       }
       if (!mounted) return;
       _pendingBarcode = null;
+      _pendingPhotoName = _pendingPhotoUrl = null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1649,6 +1656,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
 
   Future<void> _scanBarcode() async {
     if (_barcodeBusy) return;
+    _pendingPhotoName = _pendingPhotoUrl = null;
     // Code only: own library first, then the lookup below.
     final res = await BarcodeScannerScreen.pushForResult(
       context,
@@ -1712,6 +1720,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
         final name = (off['name'] ?? '').toString().trim();
         if (name.isNotEmpty) {
           _pendingBarcode = code;
+          _pendingPhotoName = name;
+          _pendingPhotoUrl = catalogPhotoUrl(off['image_url']);
           _controller.text = name;
           _applyFilter(name);
           if (!mounted) return;

@@ -1,10 +1,11 @@
+import '../../../core/services/open_food_facts_service.dart';
+import '../../../core/services/product_photo.dart';
+import '../../../core/widgets/product_photo.dart';
 import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
@@ -2370,47 +2371,16 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
   }
 
   Future<_OffProduct?> _fetchOpenFoodFacts(String barcode) async {
-    final uri = Uri.parse(
-      'https://world.openfoodfacts.org/api/v2/product/${Uri.encodeComponent(barcode)}.json',
-    );
-    final res = await http.get(uri).timeout(const Duration(seconds: 12));
-    if (res.statusCode != 200) return null;
-    final json = jsonDecode(res.body);
-    if (json is! Map<String, dynamic>) return null;
-    final status = json['status'];
-    if (status is num && status.toInt() != 1) return null;
-    if (status is String && status.trim() != '1') return null;
-    final product = json['product'];
-    if (product is! Map<String, dynamic>) return null;
-
-    String s(dynamic v) => (v ?? '').toString().trim();
-    double d(dynamic v) {
-      if (v == null) return 0.0;
-      if (v is num) return v.toDouble();
-      return double.tryParse(v.toString()) ?? 0.0;
-    }
-
-    final name = s(product['product_name']).isNotEmpty
-        ? s(product['product_name'])
-        : s(product['generic_name']);
-    if (name.trim().isEmpty) return null;
-    final nutr = product['nutriments'];
-    final nutriments = (nutr is Map<String, dynamic>)
-        ? nutr
-        : const <String, dynamic>{};
-
-    final kcal = d(nutriments['energy-kcal_100g']);
-    final p = d(nutriments['proteins_100g']);
-    final c = d(nutriments['carbohydrates_100g']);
-    final f = d(nutriments['fat_100g']);
-
+    final data = await OpenFoodFactsService.fetchByBarcode(barcode);
+    if (data == null) return null;
     return _OffProduct(
       barcode: barcode,
-      name: name.trim(),
-      caloriesPer100g: kcal,
-      proteinPer100g: p,
-      carbsPer100g: c,
-      fatPer100g: f,
+      name: data['name'].toString(),
+      imageUrl: catalogPhotoUrl(data['image_url']),
+      caloriesPer100g: MacroDisplay.asDouble(data['calories']),
+      proteinPer100g: MacroDisplay.asDouble(data['proteins']),
+      carbsPer100g: MacroDisplay.asDouble(data['carbs']),
+      fatPer100g: MacroDisplay.asDouble(data['fats']),
     );
   }
 
@@ -3552,6 +3522,7 @@ class _Totals {
 class _OffProduct {
   final String barcode;
   final String name;
+  final String? imageUrl;
   final double caloriesPer100g;
   final double proteinPer100g;
   final double carbsPer100g;
@@ -3560,6 +3531,7 @@ class _OffProduct {
   const _OffProduct({
     required this.barcode,
     required this.name,
+    this.imageUrl,
     required this.caloriesPer100g,
     required this.proteinPer100g,
     required this.carbsPer100g,
@@ -3683,6 +3655,8 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
         'glycemic_index': null,
         'allergen_level': 1,
         'user_id': uid,
+        if (widget.product.imageUrl != null)
+          'image_url': widget.product.imageUrl,
       };
 
       Future<dynamic> insert(Map<String, dynamic> row) => _client
@@ -3781,6 +3755,14 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.product.imageUrl != null)
+                Center(
+                  child: ProductPhoto(
+                    url: widget.product.imageUrl,
+                    size: 110,
+                    showSource: true,
+                  ),
+                ),
               Text(
                 'Barcode: ${widget.product.barcode}',
                 style: const TextStyle(color: Color(0xFF8A9BAD), fontSize: 11),
