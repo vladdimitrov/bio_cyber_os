@@ -313,7 +313,7 @@
   "mealPhotoScaleHand": "Грамажът е преценен по ръката. Проверете го преди запис.",
   "mealPhotoScaleTableware": "Грамажът е преценен по съдовете. Проверете го преди запис.",
   "mealPhotoScaleNone": "В снимката няма ориентир за мащаб, затова грамажът е груб. Проверете го преди запис.",
-  "mealPhotoItemDetails": "{kcal} kcal · преценка {min}–{max} g",
+  "mealPhotoItemDetails": "≈ {kcal} kcal · преценка {min}–{max} g",
   "@mealPhotoItemDetails": {
     "placeholders": {
       "kcal": {"type": "String"},
@@ -321,12 +321,26 @@
       "max": {"type": "String"}
     }
   },
-  "mealPhotoTotal": "ОБЩО: {kcal} kcal",
+  "mealPhotoTotal": "ОБЩО: ≈ {kcal} kcal",
   "@mealPhotoTotal": {
     "placeholders": {
       "kcal": {"type": "String"}
     }
   },
+  "aiEstimateNote": "Калориите и макросите са приблизителна AI оценка, не данни от етикет.",
+  "aiEstimateLibrary": "Приблизително · AI оценка по снимка",
+  "mealPhotoPer100": "100 g: {macros}",
+  "@mealPhotoPer100": {
+    "placeholders": {
+      "macros": {
+        "type": "String"
+      }
+    }
+  },
+  "mealPhotoDoubtful": "Калориите не съвпадат с макросите. Проверете храната (при алкохол е нормално).",
+  "mealPhotoImpossible": "Стойностите за тази храна са невъзможни или липсват. Добавете я ръчно.",
+  "mealPhotoTooHeavy": "Най-много 5000 g.",
+  "mealPhotoErrTotalLimit": "Общият лимит за снимки за днес е изчерпан. Опитайте утре или добавете храната ръчно.",
   "mealPhotoLogEaten": "ЗАПИШИ КАТО ИЗЯДЕНО",
   "mealPhotoLogPlan": "ДОБАВИ В ПЛАНА",
   "mealPhotoErrNotConfigured": "Разпознаването по снимка още не е включено за приложението.",

@@ -11,6 +11,8 @@ class Ingredient {
   final int? glycemicIndex;
   /// 1–5 inclusive (higher = more allergen concern in UI).
   final int allergenLevel;
+  /// Nutrition values come from a photo estimate, not from a label.
+  final bool isEstimated;
 
   const Ingredient({
     required this.id,
@@ -22,6 +24,7 @@ class Ingredient {
     required this.isGlutenFree,
     required this.glycemicIndex,
     required this.allergenLevel,
+    this.isEstimated = false,
   });
 
   static bool _asBool(dynamic v) {
@@ -62,6 +65,7 @@ class Ingredient {
       isGlutenFree: _asBool(json['is_gluten_free']),
       glycemicIndex: asIntOrNull(json['glycemic_index']),
       allergenLevel: parseAllergenLevel(json['allergen_level']),
+      isEstimated: _asBool(json['is_estimated']),
     );
   }
 }

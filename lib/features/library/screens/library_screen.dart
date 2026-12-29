@@ -999,10 +999,7 @@ class _IngredientsTabState extends State<_IngredientsTab> {
   Future<List<Map<String, dynamic>>> _load() async {
     final data = await _client
         .from('ingredients')
-        .select(
-          'id,name,calories_per_100g,protein_per_100g,carbs_per_100g,fat_per_100g,'
-          'is_gluten_free,glycemic_index,allergen_level,user_id,barcode',
-        )
+        .select()
         .order('name');
     return (data as List).cast<Map<String, dynamic>>();
   }
@@ -1089,6 +1086,7 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                       MacroDisplay.asDouble(r['carbs_per_100g']),
                       MacroDisplay.asDouble(r['fat_per_100g']),
                       MacroDisplay.asDouble(r['calories_per_100g']),
+                      estimated: ingRow.isEstimated,
                     ),
                     style: const TextStyle(
                       color: Color(0xFF757575),
@@ -1096,6 +1094,15 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                       fontSize: 12,
                     ),
                   ),
+                  if (ingRow.isEstimated)
+                    Text(
+                      AppLocalizations.of(context)!.aiEstimateLibrary,
+                      style: const TextStyle(
+                        color: Color(0xFF88CCFF),
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                      ),
+                    ),
                   const SizedBox(height: 4),
                   DietIndicatorBadges(
                     isGlutenFree: ingRow.isGlutenFree,
@@ -1896,7 +1903,21 @@ class _IngredientDialogState extends State<_IngredientDialog> {
         await _supabaseUpdatePreferringOptionalBrandFields(
           _client,
           'ingredients',
-          payload,
+          {
+            ...payload,
+            // Values the user has corrected are no longer an AI estimate.
+            if (widget.existing!['is_estimated'] == true &&
+                const [
+                  'calories_per_100g',
+                  'protein_per_100g',
+                  'carbs_per_100g',
+                  'fat_per_100g',
+                ].any(
+                  (k) =>
+                      MacroDisplay.asDouble(widget.existing![k]) != payload[k],
+                ))
+              'is_estimated': false,
+          },
           id,
           brand: _brand.text,
           ingredientsList: _ingredientsLabel.text,

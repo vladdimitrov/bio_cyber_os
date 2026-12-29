@@ -450,7 +450,7 @@
   "mealPhotoScaleHand": "Weights estimated by your hand. Check them before saving.",
   "mealPhotoScaleTableware": "Weights estimated by the tableware. Check them before saving.",
   "mealPhotoScaleNone": "Nothing in the photo shows the scale, so the weights are rough. Check them before saving.",
-  "mealPhotoItemDetails": "{kcal} kcal · estimate {min}–{max} g",
+  "mealPhotoItemDetails": "≈ {kcal} kcal · estimate {min}–{max} g",
   "@mealPhotoItemDetails": {
     "placeholders": {
       "kcal": {"type": "String"},
@@ -458,12 +458,26 @@
       "max": {"type": "String"}
     }
   },
-  "mealPhotoTotal": "TOTAL: {kcal} kcal",
+  "mealPhotoTotal": "TOTAL: ≈ {kcal} kcal",
   "@mealPhotoTotal": {
     "placeholders": {
       "kcal": {"type": "String"}
     }
   },
+  "aiEstimateNote": "Calories and macros are a rough AI estimate, not label data.",
+  "aiEstimateLibrary": "Approximate · AI estimate from a photo",
+  "mealPhotoPer100": "100 g: {macros}",
+  "@mealPhotoPer100": {
+    "placeholders": {
+      "macros": {
+        "type": "String"
+      }
+    }
+  },
+  "mealPhotoDoubtful": "The calories do not match the macros. Check this food (normal for alcohol).",
+  "mealPhotoImpossible": "The values for this food are impossible or missing. Add it by hand.",
+  "mealPhotoTooHeavy": "At most 5000 g.",
+  "mealPhotoErrTotalLimit": "Today's photo limit for all users is used up. Try tomorrow or add the food by hand.",
   "mealPhotoLogEaten": "LOG AS EATEN",
   "mealPhotoLogPlan": "ADD TO PLAN",
   "mealPhotoErrNotConfigured": "Photo recognition is not switched on for this app yet.",

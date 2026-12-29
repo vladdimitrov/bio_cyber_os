@@ -10,13 +10,15 @@ class MacroDisplay {
   }
 
   /// One line: values can be per-100g or already scaled — formatting is identical.
+  /// [estimated] marks values that are an AI estimate.
   static String macroLine(
     double proteinG,
     double carbsG,
     double fatG,
-    double calories,
-  ) =>
-      'P: ${fmt(proteinG)}g | C: ${fmt(carbsG)}g | F: ${fmt(fatG)}g | '
+    double calories, {
+    bool estimated = false,
+  }) =>
+      '${estimated ? '≈ ' : ''}P: ${fmt(proteinG)}g | C: ${fmt(carbsG)}g | F: ${fmt(fatG)}g | '
       '${fmt(calories)} kcal';
 
   static double asDouble(dynamic v) {

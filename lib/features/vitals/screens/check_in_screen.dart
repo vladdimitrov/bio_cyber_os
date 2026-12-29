@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
 
 import '../mood_sleep.dart';
+import '../symptom_names.dart';
 
 class CheckInScreen extends StatefulWidget {
   const CheckInScreen({super.key});
@@ -838,29 +839,15 @@ class _CheckInDialogState extends State<_CheckInDialog> {
       final data =
           await _client.from('symptom_dictionary').select('name').order('name');
       final rows = (data as List).cast<Map<String, dynamic>>();
-      final names = rows
-          .map((r) => (r['name'] ?? '').toString().trim())
-          .where((s) => s.isNotEmpty)
-          .toList();
-      names.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-
-      const canonicalDefault = 'Check-in';
-      if (!names.any(
-            (e) => e.toLowerCase() == canonicalDefault.toLowerCase(),
-          )) {
-        names.insert(0, canonicalDefault);
-      }
-
-      final current = (_selectedFeelType ?? '').trim();
-      if (current.isNotEmpty &&
-          !names.any((e) => e.toLowerCase() == current.toLowerCase())) {
-        names.insert(0, current);
-      }
+      final names = symptomNames(
+        rows.map((r) => (r['name'] ?? '').toString()),
+        selected: _selectedFeelType,
+      );
 
       if (!mounted) return;
       setState(() {
         _feelTypes = names;
-        _selectedFeelType ??= canonicalDefault;
+        _selectedFeelType ??= defaultSymptomName;
         _loadingFeelTypes = false;
       });
     } catch (e) {
