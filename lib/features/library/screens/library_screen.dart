@@ -34,13 +34,18 @@ List<Map<String, dynamic>> _filterRowsByNameAndBarcode(
 ) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return List<Map<String, dynamic>>.from(rows);
-  return rows.where((r) {
-    final name = (r['name'] ?? '').toString().toLowerCase();
-    final bc = (r['barcode'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\s'), '');
-    final qq = q.replaceAll(RegExp(r'\s'), '');
-    if (qq.isEmpty) return true;
-    return name.contains(q) || bc.contains(qq) || bc == qq;
-  }).toList(growable: false);
+  return rows
+      .where((r) {
+        final name = (r['name'] ?? '').toString().toLowerCase();
+        final bc = (r['barcode'] ?? '').toString().toLowerCase().replaceAll(
+          RegExp(r'\s'),
+          '',
+        );
+        final qq = q.replaceAll(RegExp(r'\s'), '');
+        if (qq.isEmpty) return true;
+        return name.contains(q) || bc.contains(qq) || bc == qq;
+      })
+      .toList(growable: false);
 }
 
 List<Map<String, dynamic>> _filterIngredientRows(
@@ -49,11 +54,13 @@ List<Map<String, dynamic>> _filterIngredientRows(
 ) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return List<Map<String, dynamic>>.from(rows);
-  return rows.where((r) {
-    final name = (r['name'] ?? '').toString().toLowerCase();
-    final bc = (r['barcode'] ?? '').toString().toLowerCase();
-    return name.contains(q) || bc.contains(q);
-  }).toList(growable: false);
+  return rows
+      .where((r) {
+        final name = (r['name'] ?? '').toString().toLowerCase();
+        final bc = (r['barcode'] ?? '').toString().toLowerCase();
+        return name.contains(q) || bc.contains(q);
+      })
+      .toList(growable: false);
 }
 
 List<Map<String, dynamic>> _filterSupplementRows(
@@ -62,19 +69,24 @@ List<Map<String, dynamic>> _filterSupplementRows(
 ) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return List<Map<String, dynamic>>.from(rows);
-  return rows.where((r) {
-    final name = (r['name'] ?? '').toString().toLowerCase();
-    final dosage = (r['daily_dosage'] ?? '').toString().toLowerCase();
-    final unit = (r['unit_type'] ?? '').toString().toLowerCase();
-    final time = (r['scheduled_time'] ?? '').toString().toLowerCase();
-    final bc = (r['barcode'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\s'), '');
-    final qq = q.replaceAll(RegExp(r'\s'), '');
-    return name.contains(q) ||
-        dosage.contains(q) ||
-        unit.contains(q) ||
-        time.contains(q) ||
-        (qq.isNotEmpty && (bc.contains(qq) || bc == qq));
-  }).toList(growable: false);
+  return rows
+      .where((r) {
+        final name = (r['name'] ?? '').toString().toLowerCase();
+        final dosage = (r['daily_dosage'] ?? '').toString().toLowerCase();
+        final unit = (r['unit_type'] ?? '').toString().toLowerCase();
+        final time = (r['scheduled_time'] ?? '').toString().toLowerCase();
+        final bc = (r['barcode'] ?? '').toString().toLowerCase().replaceAll(
+          RegExp(r'\s'),
+          '',
+        );
+        final qq = q.replaceAll(RegExp(r'\s'), '');
+        return name.contains(q) ||
+            dosage.contains(q) ||
+            unit.contains(q) ||
+            time.contains(q) ||
+            (qq.isNotEmpty && (bc.contains(qq) || bc == qq));
+      })
+      .toList(growable: false);
 }
 
 enum LibraryBarcodeScanTab { ingredients, supplements, medications }
@@ -105,7 +117,7 @@ Widget _buildStackKeywordCompliance(
           loc.libraryLabelScanTitle,
           style: const TextStyle(
             color: gold,
-            fontFamily: 'monospace',
+
             fontWeight: FontWeight.w800,
             fontSize: 11,
             letterSpacing: 0.6,
@@ -122,7 +134,7 @@ Widget _buildStackKeywordCompliance(
                     label.toUpperCase(),
                     style: const TextStyle(
                       color: Colors.white,
-                      fontFamily: 'monospace',
+
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                     ),
@@ -152,7 +164,7 @@ Widget _buildStackKeywordCompliance(
             loc.libraryNoFlagsMatched,
             style: const TextStyle(
               color: Color(0xFF22C55E),
-              fontFamily: 'monospace',
+
               fontWeight: FontWeight.w800,
               fontSize: 12,
             ),
@@ -168,9 +180,8 @@ Future<bool> _showExternalCatalogImportDialog(
   required GlobalCatalogProduct product,
   required String barcode,
 }) async {
-  const bg = Color(0xFF050510);
+  const bg = Color(0xFF070B12);
   const gold = AppColors.cyberGold;
-  const cyan = Color(0xFF00F3FF);
 
   final scanText = [
     product.ingredientsSearchText,
@@ -179,7 +190,9 @@ Future<bool> _showExternalCatalogImportDialog(
   ].join('\n');
   final report = scanStackKeywords(scanText);
   final preview = product.ingredientsSearchText.trim();
-  final previewShort = preview.length > 720 ? '${preview.substring(0, 720)}…' : preview;
+  final previewShort = preview.length > 720
+      ? '${preview.substring(0, 720)}…'
+      : preview;
 
   final res = await showDialog<bool>(
     context: context,
@@ -191,7 +204,7 @@ Future<bool> _showExternalCatalogImportDialog(
           'EXTERNAL DATABASE HIT',
           style: TextStyle(
             color: gold,
-            fontFamily: 'monospace',
+
             fontWeight: FontWeight.w800,
             fontSize: 14,
           ),
@@ -204,7 +217,7 @@ Future<bool> _showExternalCatalogImportDialog(
                 product.sourceLabel.toUpperCase(),
                 style: const TextStyle(
                   color: Color(0xFF88CCFF),
-                  fontFamily: 'monospace',
+
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
@@ -213,8 +226,8 @@ Future<bool> _showExternalCatalogImportDialog(
               Text(
                 product.name,
                 style: const TextStyle(
-                  color: cyan,
-                  fontFamily: 'monospace',
+                  color: Color(0xFFE6EDF3),
+
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                   height: 1.3,
@@ -225,8 +238,8 @@ Future<bool> _showExternalCatalogImportDialog(
                 Text(
                   'Brand: ${product.brand}',
                   style: const TextStyle(
-                    color: cyan,
-                    fontFamily: 'monospace',
+                    color: Color(0xFFE6EDF3),
+
                     fontSize: 12,
                     height: 1.3,
                   ),
@@ -235,11 +248,7 @@ Future<bool> _showExternalCatalogImportDialog(
               const SizedBox(height: 6),
               Text(
                 'Barcode: $barcode',
-                style: const TextStyle(
-                  color: Color(0xFF88CCFF),
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                ),
+                style: const TextStyle(color: Color(0xFF88CCFF), fontSize: 11),
               ),
               if (previewShort.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -247,7 +256,7 @@ Future<bool> _showExternalCatalogImportDialog(
                   'LABEL / INGREDIENTS (PREVIEW)',
                   style: TextStyle(
                     color: gold,
-                    fontFamily: 'monospace',
+
                     fontWeight: FontWeight.w800,
                     fontSize: 10,
                     letterSpacing: 0.6,
@@ -257,8 +266,8 @@ Future<bool> _showExternalCatalogImportDialog(
                 SelectableText(
                   previewShort,
                   style: const TextStyle(
-                    color: cyan,
-                    fontFamily: 'monospace',
+                    color: Color(0xFFE6EDF3),
+
                     fontSize: 11,
                     height: 1.35,
                   ),
@@ -274,18 +283,17 @@ Future<bool> _showExternalCatalogImportDialog(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text(
               'CANCEL',
-              style: TextStyle(color: Color(0xFF88CCFF), fontFamily: 'monospace'),
+              style: TextStyle(
+                color: Color(0xFF88CCFF),
+                fontFamily: 'monospace',
+              ),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text(
               'IMPORT TO MY LIBRARY',
-              style: TextStyle(
-                color: gold,
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(color: gold, fontWeight: FontWeight.w800),
             ),
           ),
         ],
@@ -486,9 +494,7 @@ Future<void> _runLibraryBarcodeScanFlow(
 
     messenger.showSnackBar(
       const SnackBar(
-        content: Text(
-          'Barcode not recognized. Please add this item manually.',
-        ),
+        content: Text('Barcode not recognized. Please add this item manually.'),
         duration: Duration(seconds: 4),
       ),
     );
@@ -527,8 +533,8 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
@@ -538,10 +544,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: cyan,
-          unselectedLabelColor: const Color(0x8800F3FF),
+          unselectedLabelColor: const Color(0xFF8A9BAD),
           indicatorColor: cyan,
           labelStyle: const TextStyle(
-            fontFamily: 'monospace',
             fontWeight: FontWeight.w800,
             letterSpacing: 1.0,
           ),
@@ -571,8 +576,9 @@ class _LibraryScreenState extends State<LibraryScreen>
               context: context,
               isScrollControlled: true,
               backgroundColor: bg,
-              shape:
-                  const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.zero,
+              ),
               builder: (_) => const _RecipeBuilderSheet(),
             );
           } else if (idx == 2) {
@@ -597,18 +603,12 @@ class _LibraryScreenState extends State<LibraryScreen>
             key: ValueKey('ing-$_reloadTick'),
             onChanged: _reload,
           ),
-          _RecipesTab(
-            key: ValueKey('rec-$_reloadTick'),
-            onChanged: _reload,
-          ),
+          _RecipesTab(key: ValueKey('rec-$_reloadTick'), onChanged: _reload),
           _SupplementsTab(
             key: ValueKey('sup-$_reloadTick'),
             onChanged: _reload,
           ),
-          _MedsTab(
-            key: ValueKey('med-$_reloadTick'),
-            onChanged: _reload,
-          ),
+          _MedsTab(key: ValueKey('med-$_reloadTick'), onChanged: _reload),
         ],
       ),
     );
@@ -658,7 +658,7 @@ class _MedsTabState extends State<_MedsTab> {
   }
 
   Widget _ownershipBadge(Object? userId) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     final uid = _client.auth.currentUser?.id;
     final isSystem = userId == null;
     final isPersonal = !isSystem && uid != null && userId.toString() == uid;
@@ -668,14 +668,12 @@ class _MedsTabState extends State<_MedsTab> {
         : (isPersonal ? cyan : const Color(0xFF88CCFF));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: color, width: 1),
-      ),
+      decoration: BoxDecoration(border: Border.all(color: color, width: 1)),
       child: Text(
         label,
         style: TextStyle(
           color: color,
-          fontFamily: 'monospace',
+
           fontSize: 10,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
@@ -706,7 +704,7 @@ class _MedsTabState extends State<_MedsTab> {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
@@ -717,7 +715,7 @@ class _MedsTabState extends State<_MedsTab> {
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 snap.error.toString(),
-                style: const TextStyle(color: cyan),
+                style: const TextStyle(color: Color(0xFFE6EDF3)),
               ),
             );
           } else {
@@ -726,20 +724,25 @@ class _MedsTabState extends State<_MedsTab> {
         } else {
           final rows = List<Map<String, dynamic>>.from(snap.data!);
           _rows = rows;
-          final visible =
-              _filterRowsByNameAndBarcode(rows, _searchCtrl.text);
+          final visible = _filterRowsByNameAndBarcode(rows, _searchCtrl.text);
           if (rows.isEmpty) {
             body = const Center(
               child: Text(
                 'No meds',
-                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             );
           } else if (visible.isEmpty) {
             body = const Center(
               child: Text(
                 'NO MATCHES',
-                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             );
           } else {
@@ -747,107 +750,110 @@ class _MedsTabState extends State<_MedsTab> {
               padding: const EdgeInsets.all(12),
               itemCount: visible.length,
               itemBuilder: (context, index) {
-            final r = visible[index];
-            final id = (r['id'] ?? '').toString();
-            final name = (r['name'] ?? '').toString();
-            final uid = _client.auth.currentUser?.id;
-            final ownerId = r['user_id'];
-            final isSystem = ownerId == null;
-            final canEditDelete =
-                !isSystem && uid != null && ownerId.toString() == uid;
+                final r = visible[index];
+                final id = (r['id'] ?? '').toString();
+                final name = (r['name'] ?? '').toString();
+                final uid = _client.auth.currentUser?.id;
+                final ownerId = r['user_id'];
+                final isSystem = ownerId == null;
+                final canEditDelete =
+                    !isSystem && uid != null && ownerId.toString() == uid;
 
-            return ListTile(
-              leading: const Icon(Icons.medication_liquid_outlined, color: cyan),
-              title: Text(
-                name,
-                style: const TextStyle(
-                  color: cyan,
-                  fontFamily: 'monospace',
-                  letterSpacing: 0.6,
-                ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: _ownershipBadge(ownerId),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (canEditDelete) ...[
-                    IconButton(
-                      tooltip: 'Edit',
-                      onPressed: () async {
-                        final changed = await showDialog<bool>(
-                          context: context,
-                          builder: (_) => _MedicationDialog(existing: r),
-                        );
-                        if (changed == true) {
-                          await _refresh();
-                          widget.onChanged();
-                        }
-                      },
-                      icon: const Icon(Icons.edit, color: cyan),
+                return ListTile(
+                  leading: const Icon(
+                    Icons.medication_liquid_outlined,
+                    color: cyan,
+                  ),
+                  title: Text(
+                    name,
+                    style: const TextStyle(
+                      color: Color(0xFFE6EDF3),
+
+                      letterSpacing: 0.6,
                     ),
-                    IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final ok = await _confirmDeleteDialog(
-                          context,
-                          title: 'DELETE MED',
-                          body: name,
-                        );
-                        if (!ok) return;
-                        setState(() {
-                          _rows = _rows
-                              .where(
-                                (x) => (x['id'] ?? '').toString() != id,
-                              )
-                              .toList(growable: false);
-                          _future = Future.value(_rows);
-                        });
-                        try {
-                          await _client
-                              .from('medications')
-                              .delete()
-                              .eq('id', r['id']);
-                          if (mounted) _refresh();
-                        } on PostgrestException catch (e) {
-                          if (!mounted) return;
-                          if (e.code == '23503') {
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Error: Cannot delete a med that is already logged.',
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: _ownershipBadge(ownerId),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (canEditDelete) ...[
+                        IconButton(
+                          tooltip: 'Edit',
+                          onPressed: () async {
+                            final changed = await showDialog<bool>(
+                              context: context,
+                              builder: (_) => _MedicationDialog(existing: r),
+                            );
+                            if (changed == true) {
+                              await _refresh();
+                              widget.onChanged();
+                            }
+                          },
+                          icon: const Icon(Icons.edit, color: cyan),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            final ok = await _confirmDeleteDialog(
+                              context,
+                              title: 'DELETE MED',
+                              body: name,
+                            );
+                            if (!ok) return;
+                            setState(() {
+                              _rows = _rows
+                                  .where(
+                                    (x) => (x['id'] ?? '').toString() != id,
+                                  )
+                                  .toList(growable: false);
+                              _future = Future.value(_rows);
+                            });
+                            try {
+                              await _client
+                                  .from('medications')
+                                  .delete()
+                                  .eq('id', r['id']);
+                              if (mounted) _refresh();
+                            } on PostgrestException catch (e) {
+                              if (!mounted) return;
+                              if (e.code == '23503') {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Error: Cannot delete a med that is already logged.',
+                                    ),
+                                    backgroundColor: Colors.redAccent,
+                                    duration: Duration(seconds: 4),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text('DB Error: ${e.message}'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text('Error: $e'),
+                                  backgroundColor: Colors.red,
                                 ),
-                                backgroundColor: Colors.redAccent,
-                                duration: Duration(seconds: 4),
-                              ),
-                            );
-                          } else {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text('DB Error: ${e.message}'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        } catch (e) {
-                          if (!mounted) return;
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text('Error: $e'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                    ),
-                  ],
-                ],
-              ),
-            );
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
               },
             );
           }
@@ -883,8 +889,7 @@ Future<bool> _confirmDeleteDialog(
   required String title,
   required String body,
 }) async {
-  const bg = Color(0xFF050510);
-  const cyan = Color(0xFF00F3FF);
+  const bg = Color(0xFF070B12);
   final res = await showDialog<bool>(
     context: context,
     builder: (_) => AlertDialog(
@@ -892,11 +897,17 @@ Future<bool> _confirmDeleteDialog(
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       title: Text(
         title,
-        style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+        style: const TextStyle(
+          color: Color(0xFFE6EDF3),
+          fontFamily: 'monospace',
+        ),
       ),
       content: Text(
         body,
-        style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+        style: const TextStyle(
+          color: Color(0xFFE6EDF3),
+          fontFamily: 'monospace',
+        ),
       ),
       actions: [
         TextButton(
@@ -917,15 +928,13 @@ Future<bool> _confirmDeleteDialog(
 void _showSaveError(BuildContext context, Object e) {
   if (e is PostgrestException && e.code == '23505') {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('An item with this name already exists.'),
-      ),
+      const SnackBar(content: Text('An item with this name already exists.')),
     );
     return;
   }
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(e.toString())),
-  );
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(e.toString())));
 }
 
 class _IngredientsTab extends StatefulWidget {
@@ -970,7 +979,7 @@ class _IngredientsTabState extends State<_IngredientsTab> {
   }
 
   Widget _ownershipBadge(Object? userId) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     final uid = _client.auth.currentUser?.id;
     final isSystem = userId == null;
     final isPersonal = !isSystem && uid != null && userId.toString() == uid;
@@ -980,14 +989,12 @@ class _IngredientsTabState extends State<_IngredientsTab> {
         : (isPersonal ? cyan : const Color(0xFF88CCFF));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: color, width: 1),
-      ),
+      decoration: BoxDecoration(border: Border.all(color: color, width: 1)),
       child: Text(
         label,
         style: TextStyle(
           color: color,
-          fontFamily: 'monospace',
+
           fontSize: 10,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
@@ -1014,12 +1021,12 @@ class _IngredientsTabState extends State<_IngredientsTab> {
   }
 
   void _refresh() => setState(() {
-        _future = _load();
-      });
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
@@ -1030,7 +1037,7 @@ class _IngredientsTabState extends State<_IngredientsTab> {
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 snap.error.toString(),
-                style: const TextStyle(color: cyan),
+                style: const TextStyle(color: Color(0xFFE6EDF3)),
               ),
             );
           } else {
@@ -1038,20 +1045,25 @@ class _IngredientsTabState extends State<_IngredientsTab> {
           }
         } else {
           final rows = List<Map<String, dynamic>>.from(snap.data!);
-          final visible =
-              _filterIngredientRows(rows, _searchCtrl.text);
+          final visible = _filterIngredientRows(rows, _searchCtrl.text);
           if (rows.isEmpty) {
             body = const Center(
               child: Text(
                 'No ingredients',
-                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             );
           } else if (visible.isEmpty) {
             body = const Center(
               child: Text(
                 'NO MATCHES',
-                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             );
           } else {
@@ -1059,107 +1071,112 @@ class _IngredientsTabState extends State<_IngredientsTab> {
               padding: const EdgeInsets.all(12),
               itemCount: visible.length,
               itemBuilder: (context, index) {
-            final r = visible[index];
-            final id = (r['id'] ?? '').toString();
-            final name = (r['name'] ?? '').toString();
-            final ingRow = Ingredient.fromJson(Map<String, dynamic>.from(r));
-            final uid = _client.auth.currentUser?.id;
-            final ownerId = r['user_id'];
-            final isSystem = ownerId == null;
-            final canEditDelete =
-                !isSystem && uid != null && ownerId.toString() == uid;
-            return ListTile(
-              title: Text(
-                name,
-                style: const TextStyle(
-                  color: cyan,
-                  fontFamily: 'monospace',
-                  letterSpacing: 0.6,
-                ),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 4),
-                  _ownershipBadge(ownerId),
-                  const SizedBox(height: 6),
-                  Text(
-                    MacroDisplay.macroLine(
-                      MacroDisplay.asDouble(r['protein_per_100g']),
-                      MacroDisplay.asDouble(r['carbs_per_100g']),
-                      MacroDisplay.asDouble(r['fat_per_100g']),
-                      MacroDisplay.asDouble(r['calories_per_100g']),
-                    ),
+                final r = visible[index];
+                final id = (r['id'] ?? '').toString();
+                final name = (r['name'] ?? '').toString();
+                final ingRow = Ingredient.fromJson(
+                  Map<String, dynamic>.from(r),
+                );
+                final uid = _client.auth.currentUser?.id;
+                final ownerId = r['user_id'];
+                final isSystem = ownerId == null;
+                final canEditDelete =
+                    !isSystem && uid != null && ownerId.toString() == uid;
+                return ListTile(
+                  title: Text(
+                    name,
                     style: const TextStyle(
-                      color: Color(0xFF757575),
-                      fontFamily: 'monospace',
-                      fontSize: 12,
+                      color: Color(0xFFE6EDF3),
+
+                      letterSpacing: 0.6,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  DietIndicatorBadges(
-                    isGlutenFree: ingRow.isGlutenFree,
-                    glycemicIndex: ingRow.glycemicIndex,
-                    allergenLevel: ingRow.allergenLevel,
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      _ownershipBadge(ownerId),
+                      const SizedBox(height: 6),
+                      Text(
+                        MacroDisplay.macroLine(
+                          MacroDisplay.asDouble(r['protein_per_100g']),
+                          MacroDisplay.asDouble(r['carbs_per_100g']),
+                          MacroDisplay.asDouble(r['fat_per_100g']),
+                          MacroDisplay.asDouble(r['calories_per_100g']),
+                        ),
+                        style: const TextStyle(
+                          color: Color(0xFF757575),
+
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      DietIndicatorBadges(
+                        isGlutenFree: ingRow.isGlutenFree,
+                        glycemicIndex: ingRow.glycemicIndex,
+                        allergenLevel: ingRow.allergenLevel,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              isThreeLine: true,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (canEditDelete) ...[
-                    IconButton(
-                      tooltip: 'Edit',
-                      onPressed: () async {
-                        final changed = await showDialog<bool>(
-                          context: context,
-                          builder: (_) => _IngredientDialog(existing: r),
-                        );
-                        if (changed == true) {
-                          _refresh();
-                          widget.onChanged();
-                        }
-                      },
-                      icon: const Icon(Icons.edit, color: cyan),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final ok = await _confirmDeleteDialog(
-                          context,
-                          title: 'DELETE INGREDIENT',
-                          body: name,
-                        );
-                        if (!ok) return;
-                        try {
-                          await _client.from('ingredients').delete().eq('id', id);
-                          if (!mounted) return;
-                          setState(() {
-                            _future = _load();
-                          });
-                          widget.onChanged();
-                        } catch (e) {
-                          if (!mounted) return;
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(supabaseWriteErrorMessage(e)),
-                              backgroundColor: Colors.redAccent,
-                              showCloseIcon: true,
-                            ),
-                          );
-                          setState(() {
-                            _future = _load();
-                          });
-                        }
-                      },
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                    ),
-                  ],
-                ],
-              ),
-            );
+                  isThreeLine: true,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (canEditDelete) ...[
+                        IconButton(
+                          tooltip: 'Edit',
+                          onPressed: () async {
+                            final changed = await showDialog<bool>(
+                              context: context,
+                              builder: (_) => _IngredientDialog(existing: r),
+                            );
+                            if (changed == true) {
+                              _refresh();
+                              widget.onChanged();
+                            }
+                          },
+                          icon: const Icon(Icons.edit, color: cyan),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            final ok = await _confirmDeleteDialog(
+                              context,
+                              title: 'DELETE INGREDIENT',
+                              body: name,
+                            );
+                            if (!ok) return;
+                            try {
+                              await _client
+                                  .from('ingredients')
+                                  .delete()
+                                  .eq('id', id);
+                              if (!mounted) return;
+                              setState(() {
+                                _future = _load();
+                              });
+                              widget.onChanged();
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(supabaseWriteErrorMessage(e)),
+                                  backgroundColor: Colors.redAccent,
+                                  showCloseIcon: true,
+                                ),
+                              );
+                              setState(() {
+                                _future = _load();
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
               },
             );
           }
@@ -1212,7 +1229,7 @@ class _RecipesTabState extends State<_RecipesTab> {
   }
 
   Widget _ownershipBadge(Object? userId) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     final uid = _client.auth.currentUser?.id;
     final isSystem = userId == null;
     final isPersonal = !isSystem && uid != null && userId.toString() == uid;
@@ -1222,14 +1239,12 @@ class _RecipesTabState extends State<_RecipesTab> {
         : (isPersonal ? cyan : const Color(0xFF88CCFF));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: color, width: 1),
-      ),
+      decoration: BoxDecoration(border: Border.all(color: color, width: 1)),
       child: Text(
         label,
         style: TextStyle(
           color: color,
-          fontFamily: 'monospace',
+
           fontSize: 10,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
@@ -1255,12 +1270,12 @@ class _RecipesTabState extends State<_RecipesTab> {
   }
 
   void _refresh() => setState(() {
-        _future = _load();
-      });
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
@@ -1271,7 +1286,7 @@ class _RecipesTabState extends State<_RecipesTab> {
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 snap.error.toString(),
-                style: const TextStyle(color: cyan),
+                style: const TextStyle(color: Color(0xFFE6EDF3)),
               ),
             );
           } else {
@@ -1280,20 +1295,25 @@ class _RecipesTabState extends State<_RecipesTab> {
         } else {
           final rows = List<Map<String, dynamic>>.from(snap.data!);
           _rows = rows;
-          final visible =
-              _filterLibraryRowsByName(rows, _searchCtrl.text);
+          final visible = _filterLibraryRowsByName(rows, _searchCtrl.text);
           if (rows.isEmpty) {
             body = const Center(
               child: Text(
                 'No recipes',
-                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             );
           } else if (visible.isEmpty) {
             body = const Center(
               child: Text(
                 'NO MATCHES',
-                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             );
           } else {
@@ -1301,132 +1321,138 @@ class _RecipesTabState extends State<_RecipesTab> {
               padding: const EdgeInsets.all(12),
               itemCount: visible.length,
               itemBuilder: (context, index) {
-            final r = visible[index];
-            final id = (r['id'] ?? '').toString();
-            final name = (r['name'] ?? '').toString();
-            final uid = _client.auth.currentUser?.id;
-            final ownerId = r['user_id'];
-            final isSystem = ownerId == null;
-            final canEditDelete =
-                !isSystem && uid != null && ownerId.toString() == uid;
-            return ListTile(
-              title: Text(
-                name,
-                style: const TextStyle(
-                  color: cyan,
-                  fontFamily: 'monospace',
-                  letterSpacing: 0.6,
-                ),
-              ),
-              subtitle: () {
-                final ri = r['recipe_ingredients'];
-                double tp = 0, tc = 0, tf = 0, tcal = 0;
-                final parts = <String>[];
-                double totalGrams = 0.0;
-                if (ri is List) {
-                  for (final x in ri) {
-                    if (x is! Map<String, dynamic>) continue;
-                    final ing = x['ingredients'];
-                    final ingName = ing is Map<String, dynamic>
-                        ? (ing['name'] ?? '').toString()
-                        : '';
-                    final g = MacroDisplay.asDouble(x['amount_grams']);
-                    totalGrams += g;
-                    if (ing is Map<String, dynamic>) {
-                      final factor = g / 100.0;
-                      tp += MacroDisplay.asDouble(ing['protein_per_100g']) * factor;
-                      tc += MacroDisplay.asDouble(ing['carbs_per_100g']) * factor;
-                      tf += MacroDisplay.asDouble(ing['fat_per_100g']) * factor;
-                      tcal +=
-                          MacroDisplay.asDouble(ing['calories_per_100g']) * factor;
-                    }
-                    if (ingName.isNotEmpty) {
-                      parts.add(
-                        '$ingName (${MacroDisplay.fmt(g)}g)',
-                      );
-                    }
-                  }
-                }
-                final macroLine = MacroDisplay.macroLine(tp, tc, tf, tcal);
-                final detail =
-                    'Total weight: ${MacroDisplay.fmt(totalGrams)}g | ${parts.join(', ')}';
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 4),
-                    _ownershipBadge(ownerId),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Recipe total: $macroLine',
-                      style: const TextStyle(
-                        color: Color(0xFF757575),
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                      ),
+                final r = visible[index];
+                final id = (r['id'] ?? '').toString();
+                final name = (r['name'] ?? '').toString();
+                final uid = _client.auth.currentUser?.id;
+                final ownerId = r['user_id'];
+                final isSystem = ownerId == null;
+                final canEditDelete =
+                    !isSystem && uid != null && ownerId.toString() == uid;
+                return ListTile(
+                  title: Text(
+                    name,
+                    style: const TextStyle(
+                      color: Color(0xFFE6EDF3),
+
+                      letterSpacing: 0.6,
                     ),
-                    if (parts.isNotEmpty)
-                      Text(
-                        detail,
-                        style: const TextStyle(
-                          color: Color(0x6600F3FF),
-                          fontFamily: 'monospace',
-                          fontSize: 11,
-                        ),
-                      ),
-                  ],
-                );
-              }(),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (canEditDelete) ...[
-                    IconButton(
-                      tooltip: 'Edit',
-                      onPressed: () async {
-                        const bg = Color(0xFF050510);
-                        final changed = await showModalBottomSheet<bool>(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: bg,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.zero,
-                          ),
-                          builder: (_) => _RecipeBuilderSheet(existingRecipe: r),
-                        );
-                        if (changed == true) {
-                          _refresh();
-                          widget.onChanged();
+                  ),
+                  subtitle: () {
+                    final ri = r['recipe_ingredients'];
+                    double tp = 0, tc = 0, tf = 0, tcal = 0;
+                    final parts = <String>[];
+                    double totalGrams = 0.0;
+                    if (ri is List) {
+                      for (final x in ri) {
+                        if (x is! Map<String, dynamic>) continue;
+                        final ing = x['ingredients'];
+                        final ingName = ing is Map<String, dynamic>
+                            ? (ing['name'] ?? '').toString()
+                            : '';
+                        final g = MacroDisplay.asDouble(x['amount_grams']);
+                        totalGrams += g;
+                        if (ing is Map<String, dynamic>) {
+                          final factor = g / 100.0;
+                          tp +=
+                              MacroDisplay.asDouble(ing['protein_per_100g']) *
+                              factor;
+                          tc +=
+                              MacroDisplay.asDouble(ing['carbs_per_100g']) *
+                              factor;
+                          tf +=
+                              MacroDisplay.asDouble(ing['fat_per_100g']) *
+                              factor;
+                          tcal +=
+                              MacroDisplay.asDouble(ing['calories_per_100g']) *
+                              factor;
                         }
-                      },
-                      icon: const Icon(Icons.edit, color: cyan),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () async {
-                        final ok = await _confirmDeleteDialog(
-                          context,
-                          title: 'DELETE RECIPE',
-                          body: name,
-                        );
-                        if (!ok) return;
-                        setState(() {
-                          _rows = _rows
-                              .where(
-                                (x) => (x['id'] ?? '').toString() != id,
-                              )
-                              .toList(growable: false);
-                          _future = Future.value(_rows);
-                        });
-                        await _client.from('recipes').delete().eq('id', id);
-                        _refresh();
-                        widget.onChanged();
-                      },
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                    ),
-                  ],
-                ],
-              ),
-            );
+                        if (ingName.isNotEmpty) {
+                          parts.add('$ingName (${MacroDisplay.fmt(g)}g)');
+                        }
+                      }
+                    }
+                    final macroLine = MacroDisplay.macroLine(tp, tc, tf, tcal);
+                    final detail =
+                        'Total weight: ${MacroDisplay.fmt(totalGrams)}g | ${parts.join(', ')}';
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 4),
+                        _ownershipBadge(ownerId),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Recipe total: $macroLine',
+                          style: const TextStyle(
+                            color: Color(0xFF757575),
+
+                            fontSize: 12,
+                          ),
+                        ),
+                        if (parts.isNotEmpty)
+                          Text(
+                            detail,
+                            style: const TextStyle(
+                              color: Color(0xFF314453),
+
+                              fontSize: 11,
+                            ),
+                          ),
+                      ],
+                    );
+                  }(),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (canEditDelete) ...[
+                        IconButton(
+                          tooltip: 'Edit',
+                          onPressed: () async {
+                            const bg = Color(0xFF070B12);
+                            final changed = await showModalBottomSheet<bool>(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: bg,
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.zero,
+                              ),
+                              builder: (_) =>
+                                  _RecipeBuilderSheet(existingRecipe: r),
+                            );
+                            if (changed == true) {
+                              _refresh();
+                              widget.onChanged();
+                            }
+                          },
+                          icon: const Icon(Icons.edit, color: cyan),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          onPressed: () async {
+                            final ok = await _confirmDeleteDialog(
+                              context,
+                              title: 'DELETE RECIPE',
+                              body: name,
+                            );
+                            if (!ok) return;
+                            setState(() {
+                              _rows = _rows
+                                  .where(
+                                    (x) => (x['id'] ?? '').toString() != id,
+                                  )
+                                  .toList(growable: false);
+                              _future = Future.value(_rows);
+                            });
+                            await _client.from('recipes').delete().eq('id', id);
+                            _refresh();
+                            widget.onChanged();
+                          },
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
               },
             );
           }
@@ -1489,7 +1515,7 @@ class _SupplementsTabState extends State<_SupplementsTab> {
   }
 
   Widget _ownershipBadge(Object? userId) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     final uid = _client.auth.currentUser?.id;
     final isSystem = userId == null;
     final isPersonal = !isSystem && uid != null && userId.toString() == uid;
@@ -1499,14 +1525,12 @@ class _SupplementsTabState extends State<_SupplementsTab> {
         : (isPersonal ? cyan : const Color(0xFF88CCFF));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: color, width: 1),
-      ),
+      decoration: BoxDecoration(border: Border.all(color: color, width: 1)),
       child: Text(
         label,
         style: TextStyle(
           color: color,
-          fontFamily: 'monospace',
+
           fontSize: 10,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
@@ -1516,8 +1540,7 @@ class _SupplementsTabState extends State<_SupplementsTab> {
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final data =
-        await _client.from('supplements').select().order('name');
+    final data = await _client.from('supplements').select().order('name');
     return (data as List).cast<Map<String, dynamic>>();
   }
 
@@ -1538,7 +1561,7 @@ class _SupplementsTabState extends State<_SupplementsTab> {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     final l10n = AppLocalizations.of(context)!;
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
@@ -1550,7 +1573,7 @@ class _SupplementsTabState extends State<_SupplementsTab> {
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 snap.error.toString(),
-                style: const TextStyle(color: cyan),
+                style: const TextStyle(color: Color(0xFFE6EDF3)),
               ),
             );
           } else {
@@ -1559,20 +1582,25 @@ class _SupplementsTabState extends State<_SupplementsTab> {
         } else {
           final rows = List<Map<String, dynamic>>.from(snap.data!);
           _rows = rows;
-          final visible =
-              _filterSupplementRows(rows, _searchCtrl.text);
+          final visible = _filterSupplementRows(rows, _searchCtrl.text);
           if (rows.isEmpty) {
             body = const Center(
               child: Text(
                 'No supplements',
-                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             );
           } else if (visible.isEmpty) {
             body = const Center(
               child: Text(
                 'NO MATCHES',
-                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             );
           } else {
@@ -1580,139 +1608,140 @@ class _SupplementsTabState extends State<_SupplementsTab> {
               padding: const EdgeInsets.all(12),
               itemCount: visible.length,
               itemBuilder: (context, index) {
-            final r = visible[index];
-            final id = (r['id'] ?? '').toString();
-            final name = (r['name'] ?? '').toString();
-            final dosage = (r['daily_dosage'] ?? '').toString();
-            final unit = (r['unit_type'] ?? '').toString();
-            final time = (r['scheduled_time'] ?? '').toString();
-            final label = [
-              if (time.isNotEmpty) time,
-              name,
-              if (dosage.isNotEmpty || unit.isNotEmpty) '$dosage $unit'.trim(),
-            ].join(' - ');
-            final sup = Supplement.fromJson(Map<String, dynamic>.from(r));
-            final uid = _client.auth.currentUser?.id;
-            final ownerId = r['user_id'];
-            final isSystem = ownerId == null;
-            final canEditDelete =
-                !isSystem && uid != null && ownerId.toString() == uid;
+                final r = visible[index];
+                final id = (r['id'] ?? '').toString();
+                final name = (r['name'] ?? '').toString();
+                final dosage = (r['daily_dosage'] ?? '').toString();
+                final unit = (r['unit_type'] ?? '').toString();
+                final time = (r['scheduled_time'] ?? '').toString();
+                final label = [
+                  if (time.isNotEmpty) time,
+                  name,
+                  if (dosage.isNotEmpty || unit.isNotEmpty)
+                    '$dosage $unit'.trim(),
+                ].join(' - ');
+                final sup = Supplement.fromJson(Map<String, dynamic>.from(r));
+                final uid = _client.auth.currentUser?.id;
+                final ownerId = r['user_id'];
+                final isSystem = ownerId == null;
+                final canEditDelete =
+                    !isSystem && uid != null && ownerId.toString() == uid;
 
-            return ListTile(
-              title: Text(
-                label,
-                style: const TextStyle(
-                  color: cyan,
-                  fontFamily: 'monospace',
-                  letterSpacing: 0.6,
-                ),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 4),
-                  _ownershipBadge(ownerId),
-                  const SizedBox(height: 6),
-                  Text(
-                    MacroDisplay.macroLine(
-                      sup.protein,
-                      sup.carbs,
-                      sup.fat,
-                      sup.calories,
-                    ),
+                return ListTile(
+                  title: Text(
+                    label,
                     style: const TextStyle(
-                      color: Color(0xFF757575),
-                      fontFamily: 'monospace',
-                      fontSize: 12,
+                      color: Color(0xFFE6EDF3),
+
+                      letterSpacing: 0.6,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  DietIndicatorBadges(
-                    isGlutenFree: sup.isGlutenFree,
-                    glycemicIndex: sup.lowGlycemicIndex ? 55 : null,
-                    allergenLevel: sup.allergenLevel,
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      _ownershipBadge(ownerId),
+                      const SizedBox(height: 6),
+                      Text(
+                        MacroDisplay.macroLine(
+                          sup.protein,
+                          sup.carbs,
+                          sup.fat,
+                          sup.calories,
+                        ),
+                        style: const TextStyle(
+                          color: Color(0xFF757575),
+
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      DietIndicatorBadges(
+                        isGlutenFree: sup.isGlutenFree,
+                        glycemicIndex: sup.lowGlycemicIndex ? 55 : null,
+                        allergenLevel: sup.allergenLevel,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              isThreeLine: true,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (canEditDelete) ...[
-                    IconButton(
-                      tooltip: 'Edit',
-                      onPressed: () async {
-                        final changed = await showDialog<bool>(
-                          context: context,
-                          builder: (_) => _SupplementDialog(existing: r),
-                        );
-                        if (changed == true) {
-                          await _refresh();
-                          widget.onChanged();
-                        }
-                      },
-                      icon: const Icon(Icons.edit, color: cyan),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final ok = await _confirmDeleteDialog(
-                          context,
-                          title: l10n.libraryDeleteDailyEssentialTitle,
-                          body: name,
-                        );
-                        if (!ok) return;
-                        setState(() {
-                          _rows = _rows
-                              .where(
-                                (x) => (x['id'] ?? '').toString() != id,
-                              )
-                              .toList(growable: false);
-                          _future = Future.value(_rows);
-                        });
-                        try {
-                          await _client
-                              .from('supplements')
-                              .delete()
-                              .eq('id', r['id']);
-                          if (mounted) _refresh();
-                        } on PostgrestException catch (e) {
-                          if (!mounted) return;
-                          if (e.code == '23503') {
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Грешка: Не може да изтриете добавка, която вече е записана в дневника ви с приеми.',
+                  isThreeLine: true,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (canEditDelete) ...[
+                        IconButton(
+                          tooltip: 'Edit',
+                          onPressed: () async {
+                            final changed = await showDialog<bool>(
+                              context: context,
+                              builder: (_) => _SupplementDialog(existing: r),
+                            );
+                            if (changed == true) {
+                              await _refresh();
+                              widget.onChanged();
+                            }
+                          },
+                          icon: const Icon(Icons.edit, color: cyan),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            final ok = await _confirmDeleteDialog(
+                              context,
+                              title: l10n.libraryDeleteDailyEssentialTitle,
+                              body: name,
+                            );
+                            if (!ok) return;
+                            setState(() {
+                              _rows = _rows
+                                  .where(
+                                    (x) => (x['id'] ?? '').toString() != id,
+                                  )
+                                  .toList(growable: false);
+                              _future = Future.value(_rows);
+                            });
+                            try {
+                              await _client
+                                  .from('supplements')
+                                  .delete()
+                                  .eq('id', r['id']);
+                              if (mounted) _refresh();
+                            } on PostgrestException catch (e) {
+                              if (!mounted) return;
+                              if (e.code == '23503') {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Грешка: Не може да изтриете добавка, която вече е записана в дневника ви с приеми.',
+                                    ),
+                                    backgroundColor: Colors.redAccent,
+                                    duration: Duration(seconds: 4),
+                                  ),
+                                );
+                              } else {
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text('DB Error: ${e.message}'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text('Error: $e'),
+                                  backgroundColor: Colors.red,
                                 ),
-                                backgroundColor: Colors.redAccent,
-                                duration: Duration(seconds: 4),
-                              ),
-                            );
-                          } else {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text('DB Error: ${e.message}'),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
-                        } catch (e) {
-                          if (!mounted) return;
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text('Error: $e'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                    ),
-                  ],
-                ],
-              ),
-            );
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
               },
             );
           }
@@ -1746,6 +1775,7 @@ class _SupplementsTabState extends State<_SupplementsTab> {
 class _IngredientDialog extends StatefulWidget {
   final Map<String, dynamic>? existing;
   final String? prefilledBarcode;
+
   /// Open Food Facts, OpenFDA, or NIH DSLD payload from [GlobalCatalogProduct.toCatalogMap].
   final Map<String, dynamic>? catalogProduct;
 
@@ -1800,7 +1830,9 @@ class _IngredientDialogState extends State<_IngredientDialog> {
       _cal = TextEditingController(
         text: (e['calories_per_100g'] ?? '').toString(),
       );
-      _p = TextEditingController(text: (e['protein_per_100g'] ?? '').toString());
+      _p = TextEditingController(
+        text: (e['protein_per_100g'] ?? '').toString(),
+      );
       _c = TextEditingController(text: (e['carbs_per_100g'] ?? '').toString());
       _f = TextEditingController(text: (e['fat_per_100g'] ?? '').toString());
       _gi = TextEditingController(text: (e['glycemic_index'] ?? '').toString());
@@ -1809,8 +1841,9 @@ class _IngredientDialogState extends State<_IngredientDialog> {
       _allergenLevel = ing.allergenLevel;
       _gi.text = (ing.glycemicIndex ?? '').toString();
       _brand = TextEditingController(text: (e['brand'] ?? '').toString());
-      _ingredientsLabel =
-          TextEditingController(text: (e['ingredients_list'] ?? '').toString());
+      _ingredientsLabel = TextEditingController(
+        text: (e['ingredients_list'] ?? '').toString(),
+      );
     } else if (cat != null) {
       _name = TextEditingController(text: (cat['name'] ?? '').toString());
       _cal = TextEditingController(text: _fmtOffNum(cat['calories']));
@@ -1821,8 +1854,9 @@ class _IngredientDialogState extends State<_IngredientDialog> {
       _glutenFree = false;
       _allergenLevel = 1;
       _brand = TextEditingController(text: (cat['brand'] ?? '').toString());
-      _ingredientsLabel =
-          TextEditingController(text: (cat['ingredients_text'] ?? '').toString());
+      _ingredientsLabel = TextEditingController(
+        text: (cat['ingredients_text'] ?? '').toString(),
+      );
     } else {
       _name = TextEditingController();
       _cal = TextEditingController();
@@ -1914,13 +1948,20 @@ class _IngredientDialogState extends State<_IngredientDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
-    final title = widget.existing == null ? 'ADD INGREDIENT' : 'EDIT INGREDIENT';
+    const bg = Color(0xFF070B12);
+    final title = widget.existing == null
+        ? 'ADD INGREDIENT'
+        : 'EDIT INGREDIENT';
     return AlertDialog(
       backgroundColor: bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-      title: Text(title, style: const TextStyle(color: cyan, fontFamily: 'monospace')),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: Color(0xFFE6EDF3),
+          fontFamily: 'monospace',
+        ),
+      ),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -1931,7 +1972,8 @@ class _IngredientDialogState extends State<_IngredientDialog> {
                 controller: _name,
                 style: const TextStyle(fontFamily: 'monospace'),
                 decoration: const InputDecoration(labelText: 'Name'),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
               if (_showBrandAndLabelFields) ...[
                 const SizedBox(height: 10),
@@ -1947,7 +1989,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
                   controller: _ingredientsLabel,
                   minLines: 2,
                   maxLines: 6,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  style: const TextStyle(fontSize: 12),
                   decoration: const InputDecoration(
                     labelText: 'Ingredients / label text',
                     alignLabelWithHint: true,
@@ -1957,28 +1999,42 @@ class _IngredientDialogState extends State<_IngredientDialog> {
               const SizedBox(height: 10),
               TextFormField(
                 controller: _cal,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Calories per 100g'),
-                validator: (v) => double.tryParse((v ?? '').trim().replaceAll(',', '.')) == null
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Calories per 100g',
+                ),
+                validator: (v) =>
+                    double.tryParse((v ?? '').trim().replaceAll(',', '.')) ==
+                        null
                     ? 'Number'
                     : null,
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _p,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Protein per 100g'),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Protein per 100g',
+                ),
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _c,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(labelText: 'Carbs per 100g'),
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _f,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(labelText: 'Fats per 100g'),
               ),
               const SizedBox(height: 14),
@@ -1986,17 +2042,23 @@ class _IngredientDialogState extends State<_IngredientDialog> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Gluten-Free',
-                  style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                  style: TextStyle(
+                    color: Color(0xFFE6EDF3),
+                    fontFamily: 'monospace',
+                  ),
                 ),
                 value: _glutenFree,
-                onChanged: _saving ? null : (v) => setState(() => _glutenFree = v),
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => _glutenFree = v),
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _gi,
                 keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'Glycemic Index (0-100)'),
+                decoration: const InputDecoration(
+                  labelText: 'Glycemic Index (0-100)',
+                ),
                 validator: (v) {
                   final raw = (v ?? '').trim();
                   if (raw.isEmpty) return null;
@@ -2013,10 +2075,8 @@ class _IngredientDialogState extends State<_IngredientDialog> {
                 ),
                 items: List.generate(
                   5,
-                  (i) => DropdownMenuItem(
-                    value: i + 1,
-                    child: Text('${i + 1}'),
-                  ),
+                  (i) =>
+                      DropdownMenuItem(value: i + 1, child: Text('${i + 1}')),
                 ),
                 onChanged: _saving
                     ? null
@@ -2065,7 +2125,13 @@ class _SupplementDialogState extends State<_SupplementDialog> {
   late final TextEditingController _ingredientsLabel;
   String? _barcode;
   String _unit = 'drops';
-  static const List<String> allowedUnits = ['g', 'mg', 'ml', 'drops', 'capsules'];
+  static const List<String> allowedUnits = [
+    'g',
+    'mg',
+    'ml',
+    'drops',
+    'capsules',
+  ];
 
   bool _glutenFree = false;
   bool _lowGlycemicIndex = false;
@@ -2083,18 +2149,25 @@ class _SupplementDialogState extends State<_SupplementDialog> {
     final e = widget.existing;
     final cat = widget.catalogProduct;
     _name = TextEditingController(text: (e?['name'] ?? '').toString());
-    if (e == null && cat != null && (cat['name'] ?? '').toString().trim().isNotEmpty) {
+    if (e == null &&
+        cat != null &&
+        (cat['name'] ?? '').toString().trim().isNotEmpty) {
       _name.text = (cat['name'] ?? '').toString().trim();
     }
-    _dosage = TextEditingController(text: (e?['daily_dosage'] ?? '').toString());
-    if (e == null && (widget.catalogProduct != null) && _dosage.text.trim().isEmpty) {
+    _dosage = TextEditingController(
+      text: (e?['daily_dosage'] ?? '').toString(),
+    );
+    if (e == null &&
+        (widget.catalogProduct != null) &&
+        _dosage.text.trim().isEmpty) {
       _dosage.text = '1';
     }
     _brand = TextEditingController(
       text: (e?['brand'] ?? cat?['brand'] ?? '').toString(),
     );
     _ingredientsLabel = TextEditingController(
-      text: (e?['ingredients_list'] ?? cat?['ingredients_text'] ?? '').toString(),
+      text: (e?['ingredients_list'] ?? cat?['ingredients_text'] ?? '')
+          .toString(),
     );
     _barcode = (e?['barcode'] ?? '').toString().trim().isEmpty
         ? null
@@ -2226,16 +2299,22 @@ class _SupplementDialogState extends State<_SupplementDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
     const gold = AppColors.cyberGold;
     final loc = AppLocalizations.of(context)!;
-    final title =
-        widget.existing == null ? loc.addSupplementTitle : loc.supsEditLogTitle;
+    final title = widget.existing == null
+        ? loc.addSupplementTitle
+        : loc.supsEditLogTitle;
     return AlertDialog(
       backgroundColor: bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-      title: Text(title, style: const TextStyle(color: cyan, fontFamily: 'monospace')),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: Color(0xFFE6EDF3),
+          fontFamily: 'monospace',
+        ),
+      ),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -2254,7 +2333,8 @@ class _SupplementDialogState extends State<_SupplementDialog> {
                     color: gold,
                   ),
                 ),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
               if (_showBrandAndLabelFields) ...[
                 const SizedBox(height: 10),
@@ -2270,7 +2350,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
                   controller: _ingredientsLabel,
                   minLines: 2,
                   maxLines: 6,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  style: const TextStyle(fontSize: 12),
                   decoration: const InputDecoration(
                     labelText: 'Ingredients / label text',
                     alignLabelWithHint: true,
@@ -2283,16 +2363,21 @@ class _SupplementDialogState extends State<_SupplementDialog> {
                   initialValue: _barcode,
                   readOnly: true,
                   style: const TextStyle(fontFamily: 'monospace'),
-                  decoration:
-                      const InputDecoration(labelText: 'Barcode (read-only)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Barcode (read-only)',
+                  ),
                 ),
               ],
               const SizedBox(height: 10),
               TextFormField(
                 controller: _dosage,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(labelText: 'Daily dosage'),
-                validator: (v) => double.tryParse((v ?? '').trim().replaceAll(',', '.')) == null
+                validator: (v) =>
+                    double.tryParse((v ?? '').trim().replaceAll(',', '.')) ==
+                        null
                     ? 'Number'
                     : null,
               ),
@@ -2300,10 +2385,9 @@ class _SupplementDialogState extends State<_SupplementDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _unit,
                 items: allowedUnits
-                    .map((u) => DropdownMenuItem<String>(
-                          value: u,
-                          child: Text(u),
-                        ))
+                    .map(
+                      (u) => DropdownMenuItem<String>(value: u, child: Text(u)),
+                    )
                     .toList(growable: false),
                 onChanged: (v) => setState(() => _unit = v ?? _unit),
                 decoration: const InputDecoration(labelText: 'Unit type'),
@@ -2313,23 +2397,33 @@ class _SupplementDialogState extends State<_SupplementDialog> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Gluten-Free',
-                  style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                  style: TextStyle(
+                    color: Color(0xFFE6EDF3),
+                    fontFamily: 'monospace',
+                  ),
                 ),
                 value: _glutenFree,
-                onChanged: _saving ? null : (v) => setState(() => _glutenFree = v),
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => _glutenFree = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Low glycemic index',
-                  style: TextStyle(color: cyan, fontFamily: 'monospace'),
+                  style: TextStyle(
+                    color: Color(0xFFE6EDF3),
+                    fontFamily: 'monospace',
+                  ),
                 ),
                 subtitle: const Text(
                   'Food with a low glycemic index (Low-GI).',
                   style: TextStyle(fontSize: 11, color: Color(0xFF757575)),
                 ),
                 value: _lowGlycemicIndex,
-                onChanged: _saving ? null : (v) => setState(() => _lowGlycemicIndex = v),
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => _lowGlycemicIndex = v),
               ),
               DropdownButtonFormField<int>(
                 initialValue: _allergenLevel,
@@ -2338,10 +2432,8 @@ class _SupplementDialogState extends State<_SupplementDialog> {
                 ),
                 items: List.generate(
                   5,
-                  (i) => DropdownMenuItem(
-                    value: i + 1,
-                    child: Text('${i + 1}'),
-                  ),
+                  (i) =>
+                      DropdownMenuItem(value: i + 1, child: Text('${i + 1}')),
                 ),
                 onChanged: _saving
                     ? null
@@ -2399,14 +2491,17 @@ class _MedicationDialogState extends State<_MedicationDialog> {
     final e = widget.existing;
     final cat = widget.catalogProduct;
     _name = TextEditingController(text: (e?['name'] ?? '').toString());
-    if (e == null && cat != null && (cat['name'] ?? '').toString().trim().isNotEmpty) {
+    if (e == null &&
+        cat != null &&
+        (cat['name'] ?? '').toString().trim().isNotEmpty) {
       _name.text = (cat['name'] ?? '').toString().trim();
     }
     _brand = TextEditingController(
       text: (e?['brand'] ?? cat?['brand'] ?? '').toString(),
     );
     _ingredientsLabel = TextEditingController(
-      text: (e?['ingredients_list'] ?? cat?['ingredients_text'] ?? '').toString(),
+      text: (e?['ingredients_list'] ?? cat?['ingredients_text'] ?? '')
+          .toString(),
     );
     _barcode = (e?['barcode'] ?? '').toString().trim().isEmpty
         ? null
@@ -2509,14 +2604,19 @@ class _MedicationDialogState extends State<_MedicationDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
     const gold = AppColors.cyberGold;
     final title = widget.existing == null ? 'ADD MED' : 'EDIT MED';
     return AlertDialog(
       backgroundColor: bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-      title: Text(title, style: const TextStyle(color: cyan, fontFamily: 'monospace')),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: Color(0xFFE6EDF3),
+          fontFamily: 'monospace',
+        ),
+      ),
       content: Form(
         key: _formKey,
         child: Column(
@@ -2551,7 +2651,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
                 controller: _ingredientsLabel,
                 minLines: 2,
                 maxLines: 6,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                style: const TextStyle(fontSize: 12),
                 decoration: const InputDecoration(
                   labelText: 'Ingredients / label text',
                   alignLabelWithHint: true,
@@ -2564,8 +2664,9 @@ class _MedicationDialogState extends State<_MedicationDialog> {
                 initialValue: _barcode,
                 readOnly: true,
                 style: const TextStyle(fontFamily: 'monospace'),
-                decoration:
-                    const InputDecoration(labelText: 'Barcode (read-only)'),
+                decoration: const InputDecoration(
+                  labelText: 'Barcode (read-only)',
+                ),
               ),
             ],
           ],
@@ -2631,10 +2732,8 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   }
 
   /// Same name filter as the main food log list (`_filterLibraryRowsByName`).
-  List<Map<String, dynamic>> get _filteredIngredients => _filterLibraryRowsByName(
-        _ingredients,
-        _ingredientSearchCtrl.text,
-      );
+  List<Map<String, dynamic>> get _filteredIngredients =>
+      _filterLibraryRowsByName(_ingredients, _ingredientSearchCtrl.text);
 
   Future<void> _loadIngredients() async {
     setState(() => _loadingIngredients = true);
@@ -2647,7 +2746,11 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
           .order('name');
       final rows = (data as List).cast<Map<String, dynamic>>();
       final sorted = List<Map<String, dynamic>>.from(rows);
-      sorted.sort((a, b) => (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString()));
+      sorted.sort(
+        (a, b) => (a['name'] ?? '').toString().compareTo(
+          (b['name'] ?? '').toString(),
+        ),
+      );
       if (!mounted) return;
       setState(() {
         _ingredients = sorted;
@@ -2656,9 +2759,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingIngredients = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -2690,17 +2793,13 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
     return MacroDisplay.scaledFromIngredientRow(sel, grams);
   }
 
-  Widget _macroPreviewBar({
-    required String title,
-    required String macroLine,
-  }) {
-    const cyan = Color(0xFF00F3FF);
+  Widget _macroPreviewBar({required String title, required String macroLine}) {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0x4400F3FF)),
+        border: Border.all(color: const Color(0xFF314453)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2711,18 +2810,14 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
               fontSize: 10,
               fontWeight: FontWeight.w700,
               color: Color(0xFF757575),
-              fontFamily: 'monospace',
+
               letterSpacing: 0.6,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             macroLine,
-            style: const TextStyle(
-              color: cyan,
-              fontFamily: 'monospace',
-              fontSize: 12,
-            ),
+            style: const TextStyle(color: Color(0xFFE6EDF3), fontSize: 12),
           ),
         ],
       ),
@@ -2741,10 +2836,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       final g0 = existing['amount_grams'] is num
           ? (existing['amount_grams'] as num).toDouble()
           : MacroDisplay.asDouble(existing['amount_grams']);
-      _pendingIngredients[idx] = {
-        ...existing,
-        'amount_grams': g0 + grams,
-      };
+      _pendingIngredients[idx] = {...existing, 'amount_grams': g0 + grams};
     } else {
       _pendingIngredients.add({
         'ingredient_id': ing['id'],
@@ -2788,15 +2880,15 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       final hit = await _lookupBarcodeInLibraryTables(_client, code);
       if (!mounted) return;
       if (hit == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.recipeBarcodeNotFound)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(loc.recipeBarcodeNotFound)));
         return;
       }
       if (hit.kind != _BarcodeHitKind.ingredient) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.recipeBarcodeWrongKind)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(loc.recipeBarcodeWrongKind)));
         return;
       }
 
@@ -2826,9 +2918,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       if (mounted) setState(() => _barcodeBusy = false);
     }
@@ -2862,8 +2954,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       final pending = <Map<String, dynamic>>[];
       for (final r in rows) {
         final ing = r['ingredients'];
-        final ingMap =
-            ing is Map<String, dynamic> ? ing : <String, dynamic>{};
+        final ingMap = ing is Map<String, dynamic> ? ing : <String, dynamic>{};
         final grams = (r['amount_grams'] is num)
             ? (r['amount_grams'] as num).toDouble()
             : double.tryParse((r['amount_grams'] ?? '').toString()) ?? 0.0;
@@ -2874,8 +2965,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
           'protein_per_100g': MacroDisplay.asDouble(ingMap['protein_per_100g']),
           'carbs_per_100g': MacroDisplay.asDouble(ingMap['carbs_per_100g']),
           'fat_per_100g': MacroDisplay.asDouble(ingMap['fat_per_100g']),
-          'calories_per_100g':
-              MacroDisplay.asDouble(ingMap['calories_per_100g']),
+          'calories_per_100g': MacroDisplay.asDouble(
+            ingMap['calories_per_100g'],
+          ),
         });
       }
 
@@ -2887,9 +2979,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -2932,7 +3024,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
             .single();
         final realRecipeId = recipeResponse['id'];
 
-        for (final item in List<Map<String, dynamic>>.from(_pendingIngredients)) {
+        for (final item in List<Map<String, dynamic>>.from(
+          _pendingIngredients,
+        )) {
           await _client.from('recipe_ingredients').insert({
             'recipe_id': realRecipeId,
             'ingredient_id': item['ingredient_id'],
@@ -2946,9 +3040,14 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
             .update({'name': recipeName})
             .eq('id', existingId);
 
-        await _client.from('recipe_ingredients').delete().eq('recipe_id', existingId);
+        await _client
+            .from('recipe_ingredients')
+            .delete()
+            .eq('recipe_id', existingId);
 
-        for (final item in List<Map<String, dynamic>>.from(_pendingIngredients)) {
+        for (final item in List<Map<String, dynamic>>.from(
+          _pendingIngredients,
+        )) {
           await _client.from('recipe_ingredients').insert({
             'recipe_id': existingId,
             'ingredient_id': item['ingredient_id'],
@@ -2961,9 +3060,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -2971,8 +3070,8 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final loc = AppLocalizations.of(context)!;
     final sheetH = MediaQuery.sizeOf(context).height * 0.92;
 
@@ -2991,13 +3090,15 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: cyan, width: 2)),
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFF314453), width: 1),
+                    ),
                   ),
                   child: const Text(
                     'RECIPE BUILDER',
                     style: TextStyle(
-                      color: cyan,
-                      fontFamily: 'monospace',
+                      color: Color(0xFFE6EDF3),
+
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1.1,
                     ),
@@ -3030,15 +3131,12 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                               controller: _ingredientSearchCtrl,
                               autofocus: false,
                               onChanged: (_) => setState(() {}),
-                              style: const TextStyle(
-                                color: cyan,
-                                fontFamily: 'monospace',
-                              ),
+                              style: const TextStyle(color: Color(0xFFE6EDF3)),
                               decoration: InputDecoration(
                                 hintText: loc.recipeIngredientSearchHint,
                                 hintStyle: const TextStyle(
                                   color: Color(0xFF757575),
-                                  fontFamily: 'monospace',
+
                                   fontSize: 13,
                                 ),
                                 prefixIcon: const Icon(Icons.search),
@@ -3065,7 +3163,8 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                                       ),
                                       IconButton(
                                         tooltip: loc.scanBarcodeTooltip,
-                                        onPressed: _loadingIngredients || _barcodeBusy
+                                        onPressed:
+                                            _loadingIngredients || _barcodeBusy
                                             ? null
                                             : _scanRecipeIngredientBarcode,
                                         icon: Icon(
@@ -3085,13 +3184,17 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                                 ),
                                 enabledBorder: const OutlineInputBorder(
                                   borderRadius: BorderRadius.zero,
-                                  borderSide:
-                                      BorderSide(color: cyan, width: 1),
+                                  borderSide: BorderSide(
+                                    color: Color(0xFF314453),
+                                    width: 1,
+                                  ),
                                 ),
                                 focusedBorder: const OutlineInputBorder(
                                   borderRadius: BorderRadius.zero,
-                                  borderSide:
-                                      BorderSide(color: cyan, width: 1.5),
+                                  borderSide: BorderSide(
+                                    color: cyan,
+                                    width: 1.5,
+                                  ),
                                 ),
                               ),
                             ),
@@ -3101,8 +3204,8 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                                 '${loc.ingredient}: '
                                 '${(_selectedIngredient!['name'] ?? '').toString()}',
                                 style: const TextStyle(
-                                  color: Color(0xAA00F3FF),
-                                  fontFamily: 'monospace',
+                                  color: Color(0xFF8A9BAD),
+
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -3115,8 +3218,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                                       child: Text(
                                         loc.noItemsFound,
                                         style: const TextStyle(
-                                          color: Color(0x8800F3FF),
-                                          fontFamily: 'monospace',
+                                          color: Color(0xFF8A9BAD),
                                         ),
                                       ),
                                     )
@@ -3127,22 +3229,25 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                                         color: cyan.withValues(alpha: 0.2),
                                       ),
                                       itemBuilder: (context, index) {
-                                        final item = _filteredIngredients[index];
-                                        final id = (item['id'] ?? '').toString();
+                                        final item =
+                                            _filteredIngredients[index];
+                                        final id = (item['id'] ?? '')
+                                            .toString();
                                         final selId =
                                             (_selectedIngredient?['id'] ?? '')
                                                 .toString();
-                                        final selected = id.isNotEmpty &&
-                                            id == selId;
+                                        final selected =
+                                            id.isNotEmpty && id == selId;
                                         return ListTile(
                                           selected: selected,
-                                          selectedTileColor:
-                                              const Color(0x2200F3FF),
+                                          selectedTileColor: const Color(
+                                            0xFF243340,
+                                          ),
                                           title: Text(
                                             (item['name'] ?? '').toString(),
                                             style: const TextStyle(
-                                              color: cyan,
-                                              fontFamily: 'monospace',
+                                              color: Color(0xFFE6EDF3),
+
                                               letterSpacing: 0.6,
                                             ),
                                           ),
@@ -3162,8 +3267,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                     Expanded(
                       child: TextField(
                         controller: _grams,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(
+                        keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
                         style: const TextStyle(fontFamily: 'monospace'),
@@ -3234,8 +3338,8 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                         title: Text(
                           '$name - ${grams.toStringAsFixed(0)}g',
                           style: const TextStyle(
-                            color: cyan,
-                            fontFamily: 'monospace',
+                            color: Color(0xFFE6EDF3),
+
                             letterSpacing: 0.6,
                           ),
                         ),
@@ -3261,12 +3365,13 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                         borderRadius: BorderRadius.zero,
                       ),
                       textStyle: const TextStyle(
-                        fontFamily: 'monospace',
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1.2,
                       ),
                     ),
-                    child: _saving ? const Text('...') : const Text('SAVE RECIPE'),
+                    child: _saving
+                        ? const Text('...')
+                        : const Text('SAVE RECIPE'),
                   ),
                 ),
               ],
@@ -3280,4 +3385,3 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
 
 // Pending ingredients are kept as Map<String, dynamic> with:
 // { ingredient_id, amount_grams, ingredient_name, protein_per_100g, ... } (NO recipe_id stored locally).
-

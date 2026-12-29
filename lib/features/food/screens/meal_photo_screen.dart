@@ -9,8 +9,8 @@ import 'package:bio_cyber_os/l10n/context_l10n.dart';
 import '../../../core/theme/app_colors.dart';
 import '../services/meal_photo_service.dart';
 
-const _bg = Color(0xFF050510);
-const _cyan = Color(0xFF00F3FF);
+const _bg = Color(0xFF070B12);
+const _cyan = Color(0xFF00E5E8);
 const _dim = Color(0xFF88CCFF);
 
 /// What the user confirmed: foods with final weights, eaten now or planned.
@@ -34,7 +34,7 @@ String _fmt(double v) =>
 
 TextStyle _mono(Color c, double size, {bool bold = false}) => TextStyle(
   color: c,
-  fontFamily: 'monospace',
+
   fontSize: size,
   height: 1.35,
   fontWeight: bold ? FontWeight.w800 : null,
@@ -56,7 +56,12 @@ InputDecoration _box(String label, {String? suffix}) => InputDecoration(
 );
 
 class _ActionButton extends StatelessWidget {
-  const _ActionButton(this.label, this.icon, this.onPressed, {this.color = _cyan});
+  const _ActionButton(
+    this.label,
+    this.icon,
+    this.onPressed, {
+    this.color = _cyan,
+  });
 
   final String label;
   final IconData icon;
@@ -425,7 +430,11 @@ class _HandCalibrationScreenState extends State<HandCalibrationScreen>
       if (v == null || !HandSize.isValid(key, v)) {
         final (min, max) = HandSize.limits[key]!;
         setState(
-          () => error = l.handValueOutOfRange(_label(l, key), _fmt(min), _fmt(max)),
+          () => error = l.handValueOutOfRange(
+            _label(l, key),
+            _fmt(min),
+            _fmt(max),
+          ),
         );
         return;
       }
