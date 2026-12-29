@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
 
 import 'features/analytics/screens/analytics_screen.dart';
+import 'features/command/screens/command_screen.dart';
+import 'core/theme/app_colors.dart';
+import 'core/theme/cyber_theme_settings.dart';
+import 'core/widgets/cyber_panel.dart';
 import 'features/config/screens/settings_screen.dart';
 import 'features/fuel/screens/fuel_dashboard_screen.dart';
 import 'features/intake/screens/daily_intake_screen.dart';
@@ -10,7 +14,8 @@ import 'features/library/screens/library_screen.dart';
 import 'features/vitals/screens/check_in_screen.dart';
 
 class AppShell extends StatefulWidget {
-  static final GlobalKey<_AppShellState> _shellKey = GlobalKey<_AppShellState>();
+  static final GlobalKey<_AppShellState> _shellKey =
+      GlobalKey<_AppShellState>();
 
   const AppShell({super.key});
 
@@ -53,7 +58,7 @@ class _AppShellState extends State<AppShell> {
 
   void _openFuel({String? focusLogId, DateTime? focusDate}) {
     setState(() {
-      _index = 0;
+      _index = 1;
       _fuelFocusLogId = focusLogId;
       _fuelFocusDate = focusDate;
     });
@@ -61,7 +66,7 @@ class _AppShellState extends State<AppShell> {
 
   void _openSupps({String? focusLogId, DateTime? focusDate}) {
     setState(() {
-      _index = 1;
+      _index = 2;
       _intakeTabIndex = 0;
       _suppsFocusLogId = focusLogId;
       _suppsFocusDate = focusDate;
@@ -70,27 +75,48 @@ class _AppShellState extends State<AppShell> {
 
   void _openMeds({String? focusLogId, DateTime? focusDate}) {
     setState(() {
-      _index = 1;
+      _index = 2;
       _intakeTabIndex = 1;
       _medsFocusLogId = focusLogId;
       _medsFocusDate = focusDate;
     });
   }
 
+  void _navigate(int i) {
+    setState(() {
+      _index = i;
+      if (i != 1) {
+        _fuelFocusLogId = null;
+        _fuelFocusDate = null;
+      }
+      if (i != 2) {
+        _suppsFocusLogId = null;
+        _suppsFocusDate = null;
+        _medsFocusLogId = null;
+        _medsFocusDate = null;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
-    final l10n = AppLocalizations.of(context)!;
-
+    final bg = Localizations.localeOf(context).languageCode == 'bg';
+    String tr(String en, String bul) => bg ? bul : en;
     return Scaffold(
       body: IndexedStack(
         index: _index,
         children: [
+          CommandScreen(
+            isActive: _index == 0,
+            onFuel: () => _navigate(1),
+            onIntake: () => _navigate(2),
+            onVitals: () => _navigate(3),
+            onReports: () => _navigate(5),
+          ),
           FuelDashboardScreen(
             focusLogId: _fuelFocusLogId,
             focusDate: _fuelFocusDate,
-            isActive: _index == 0,
+            isActive: _index == 1,
           ),
           DailyIntakeScreen(
             initialTabIndex: _intakeTabIndex,
@@ -100,76 +126,129 @@ class _AppShellState extends State<AppShell> {
             focusMedDate: _medsFocusDate,
           ),
           const CheckInScreen(),
+          _MoreScreen(onNavigate: _navigate),
           const AnalyticsScreen(),
           const LibraryScreen(),
           const SettingsScreen(),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: cyan, width: 2)),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _index,
-          onTap: (i) => setState(() {
-            _index = i;
-            // Clear deep-link focus if user navigates manually.
-            if (i != 0) {
-              _fuelFocusLogId = null;
-              _fuelFocusDate = null;
-            }
-            if (i != 1) _suppsFocusLogId = null;
-            if (i != 1) _suppsFocusDate = null;
-            if (i != 1) _medsFocusLogId = null;
-            if (i != 1) _medsFocusDate = null;
-          }),
-          backgroundColor: bg,
-          selectedItemColor: cyan,
-          unselectedItemColor: const Color(0x8800F3FF),
-          selectedLabelStyle: const TextStyle(
-            fontFamily: 'monospace',
-            letterSpacing: 1.0,
-            fontWeight: FontWeight.w700,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index < 4 ? _index : 4,
+        onDestinationSelected: _navigate,
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.dashboard_outlined),
+            selectedIcon: const Icon(Icons.dashboard),
+            label: tr('Today', 'Днес'),
           ),
-          unselectedLabelStyle: const TextStyle(
-            fontFamily: 'monospace',
-            letterSpacing: 1.0,
+          NavigationDestination(
+            icon: const Icon(Icons.restaurant_outlined),
+            selectedIcon: const Icon(Icons.restaurant),
+            label: tr('Fuel', 'Храна'),
           ),
-          items: [
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.local_fire_department_outlined),
-              activeIcon: const Icon(Icons.local_fire_department),
-              label: l10n.navFuel,
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.medication_outlined),
-              activeIcon: const Icon(Icons.medication),
-              label: 'Intake',
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.favorite_border),
-              activeIcon: const Icon(Icons.favorite),
-              label: l10n.navVitals,
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.insights_outlined),
-              activeIcon: const Icon(Icons.insights),
-              label: l10n.navReports,
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.library_books_outlined),
-              activeIcon: const Icon(Icons.library_books),
-              label: l10n.navLibrary,
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.settings_outlined),
-              activeIcon: const Icon(Icons.settings),
-              label: l10n.navConfig,
-            ),
-          ],
-        ),
+          NavigationDestination(
+            icon: const Icon(Icons.medication_outlined),
+            selectedIcon: const Icon(Icons.medication),
+            label: tr('Intake', 'Прием'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.favorite_border),
+            selectedIcon: const Icon(Icons.favorite),
+            label: tr('Vitals', 'Витални'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.more_horiz),
+            label: tr('More', 'Още'),
+          ),
+        ],
       ),
     );
   }
 }
 
+class _MoreScreen extends StatelessWidget {
+  const _MoreScreen({required this.onNavigate});
+  final ValueChanged<int> onNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final bg = Localizations.localeOf(context).languageCode == 'bg';
+    String tr(String en, String bul) => bg ? bul : en;
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('CONTROL DECK', 'КОНТРОЛЕН ПАНЕЛ'))),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          CyberPanel(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.insights_outlined),
+                  title: Text(loc.navReports),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => onNavigate(5),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.library_books_outlined),
+                  title: Text(loc.navLibrary),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => onNavigate(6),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(loc.navConfig),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => onNavigate(7),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            tr('Appearance', 'Външен вид'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<CyberPalette>(
+            valueListenable: CyberThemeSettings.palette,
+            builder: (context, selected, _) => CyberPanel(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (final palette in CyberPalette.values)
+                    ListTile(
+                      onTap: () => CyberThemeSettings.select(palette),
+                      leading: Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: palette.accent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      title: Text(
+                        palette.label,
+                        style: const TextStyle(color: AppColors.text),
+                      ),
+                      trailing: Icon(
+                        selected == palette
+                            ? Icons.check_circle
+                            : Icons.circle_outlined,
+                        color: selected == palette
+                            ? palette.accent
+                            : AppColors.muted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

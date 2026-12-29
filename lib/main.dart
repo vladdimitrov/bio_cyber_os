@@ -14,6 +14,7 @@ import 'package:bio_cyber_os/l10n/app_localizations.dart';
 import 'core/config/app_config.dart';
 import 'core/supabase/library_schema_probe.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/cyber_theme_settings.dart';
 import 'core/bootstrap/user_bootstrap.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/navigation/app_navigator.dart';
@@ -210,6 +211,7 @@ Future<void> main() async {
     debugPrint('DEBUG: UserBootstrap.initialize failed or timed out: $e $st');
   }
 
+  await CyberThemeSettings.load();
   runApp(const BioCyberOSApp());
 
   // Non-blocking: hydrate profile after first frame. A null profile must never
@@ -310,10 +312,8 @@ class _BioCyberOSAppState extends State<BioCyberOSApp> {
   @override
   void initState() {
     super.initState();
-    _rootShowsShell =
-        Supabase.instance.client.auth.currentSession != null;
-    _rootAuthSub =
-        Supabase.instance.client.auth.onAuthStateChange.listen(
+    _rootShowsShell = Supabase.instance.client.auth.currentSession != null;
+    _rootAuthSub = Supabase.instance.client.auth.onAuthStateChange.listen(
       _onRootAuth,
       onError: _onRootAuthError,
     );
@@ -324,6 +324,7 @@ class _BioCyberOSAppState extends State<BioCyberOSApp> {
       _onRootAuthError(error);
     }
     LocaleSettings.locale.addListener(_onLocaleChanged);
+    CyberThemeSettings.palette.addListener(_onLocaleChanged);
   }
 
   void _onRootAuth(AuthState state) {
@@ -387,6 +388,7 @@ class _BioCyberOSAppState extends State<BioCyberOSApp> {
   void dispose() {
     _rootAuthSub?.cancel();
     LocaleSettings.locale.removeListener(_onLocaleChanged);
+    CyberThemeSettings.palette.removeListener(_onLocaleChanged);
     super.dispose();
   }
 

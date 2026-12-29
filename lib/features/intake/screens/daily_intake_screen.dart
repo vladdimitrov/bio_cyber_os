@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +8,9 @@ import 'package:bio_cyber_os/l10n/context_l10n.dart';
 import 'package:bio_cyber_os/l10n/meal_labels.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/cyber_panel.dart';
+import '../../../core/widgets/cyber_date_strip.dart';
+import '../../../core/widgets/cyber_progress.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../../core/notifications/vitality_notification_copy.dart';
 import '../../../core/services/open_food_facts_service.dart';
@@ -52,6 +54,7 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
 
   /// When false, INTAKE ADHERENCE macro bars are hidden.
   bool _isAdherenceExpanded = false;
+  int _intakeFilter = 0;
 
   @override
   void initState() {
@@ -93,7 +96,13 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
   }
 
   Future<void> _shiftDay(int deltaDays) async {
-    setState(() => _selectedDay = _selectedDay.add(Duration(days: deltaDays)));
+    setState(
+      () => _selectedDay = DateTime(
+        _selectedDay.year,
+        _selectedDay.month,
+        _selectedDay.day + deltaDays,
+      ),
+    );
     await _fetch();
   }
 
@@ -468,6 +477,8 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
     const order = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT', 'OTHER'];
     final m = {for (final k in order) k: <_IntakeEntry>[]};
     for (final e in _entries) {
+      if (_intakeFilter == 1 && e.type != _IntakeType.supplement) continue;
+      if (_intakeFilter == 2 && e.type != _IntakeType.medication) continue;
       m[_blockKey(e.scheduleBlock)]!.add(e);
     }
     for (final list in m.values) {
@@ -484,9 +495,10 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final l10n = AppLocalizations.of(context)!;
+    final isBg = Localizations.localeOf(context).languageCode == 'bg';
     final grouped = _entriesByBlock();
     final all = _subsetStats((_) => true);
     final sup = _subsetStats((e) => e.type == _IntakeType.supplement);
@@ -496,7 +508,7 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
       backgroundColor: bg,
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: const Text('DAILY INTAKE'),
+        title: Text(isBg ? 'ДНЕВЕН ПРИЕМ' : 'DAILY INTAKE'),
         actions: [
           IconButton(
             tooltip: l10n.refresh,
@@ -513,7 +525,7 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                 padding: const EdgeInsets.all(16),
                 child: SelectableText(
                   _error.toString(),
-                  style: const TextStyle(color: cyan),
+                  style: const TextStyle(color: Color(0xFFE6EDF3)),
                 ),
               )
             : Column(
@@ -525,12 +537,14 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                       vertical: 12,
                     ),
                     decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: cyan, width: 2)),
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFF314453), width: 1),
+                      ),
                     ),
                     child: DefaultTextStyle(
                       style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
+                        color: Color(0xFFE6EDF3),
+
                         letterSpacing: 0.6,
                         fontSize: 13,
                       ),
@@ -560,7 +574,6 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: 1.2,
-                                        fontFamily: 'monospace',
                                       ),
                                     ),
                                   ),
@@ -573,6 +586,49 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                                 tooltip: l10n.nextDay,
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 10),
+                          CyberDateStrip(
+                            selected: _selectedDay,
+                            onShift: _shiftDay,
+                          ),
+                          const SizedBox(height: 10),
+                          SegmentedButton<int>(
+                            segments: [
+                              ButtonSegment(
+                                value: 0,
+                                label: Text(isBg ? 'Всички' : 'All'),
+                              ),
+                              ButtonSegment(
+                                value: 1,
+                                label: Text(isBg ? 'Добавки' : 'Supplements'),
+                              ),
+                              ButtonSegment(
+                                value: 2,
+                                label: Text(isBg ? 'Лекарства' : 'Medications'),
+                              ),
+                            ],
+                            selected: {_intakeFilter},
+                            onSelectionChanged: (v) =>
+                                setState(() => _intakeFilter = v.first),
+                            showSelectedIcon: false,
+                            style: const ButtonStyle(
+                              visualDensity: VisualDensity.compact,
+                              textStyle: WidgetStatePropertyAll(
+                                TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          CyberPanel(
+                            child: CyberProgress(
+                              label: isBg ? 'Изпълнени' : 'Completed',
+                              valueLabel: '${all.taken} / ${all.total}',
+                              consumed: all.taken.toDouble(),
+                              planned: all.total.toDouble(),
+                              target: all.total.toDouble(),
+                              color: AppColors.green,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Row(
@@ -616,8 +672,9 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                                       : Icons.visibility,
                                   size: 22,
                                   color: _isAdherenceExpanded
-                                      ? AppColors.cyberGold
-                                          .withValues(alpha: 0.75)
+                                      ? AppColors.cyberGold.withValues(
+                                          alpha: 0.75,
+                                        )
                                       : AppColors.cyberGold,
                                 ),
                                 tooltip: _isAdherenceExpanded
@@ -675,9 +732,8 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                                             .where((e) => !e.isTaken)
                                             .length
                                             .toDouble(),
-                                        target:
-                                            (all.total > 0 ? all.total : 1)
-                                                .toDouble(),
+                                        target: (all.total > 0 ? all.total : 1)
+                                            .toDouble(),
                                         unit: '',
                                         decimals: 0,
                                       ),
@@ -693,14 +749,14 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                       children: [
-                        if (_entries.isEmpty)
+                        if (grouped.values.every((rows) => rows.isEmpty))
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
                               'No intake entries for ${_dayLabel(_selectedDay)}.',
                               style: const TextStyle(
-                                color: Color(0x8800F3FF),
-                                fontFamily: 'monospace',
+                                color: Color(0xFF8A9BAD),
+
                                 fontSize: 11,
                                 height: 1.35,
                               ),
@@ -713,27 +769,32 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                           'NIGHT',
                           'OTHER',
                         ])
-                          _IntakeSlotSection(
-                            title: slot,
-                            entries: grouped[slot] ?? const [],
-                            onPlanSlot: _openAddFlow,
-                            buildRow: (ctx, entry, detailed) {
-                              return _IntakeItemRow(
-                                entry: entry,
-                                showDetails: detailed,
-                                onToggleTaken: (v) => _toggleTaken(entry, v),
-                                onTake: () => _toggleTaken(entry, true),
-                                onEdit: () => _editEntry(entry),
-                                onDelete: () => _deleteWithUndo(entry),
-                              );
-                            },
-                          ),
+                          if (_intakeFilter == 0 ||
+                              (grouped[slot]?.isNotEmpty ?? false))
+                            _IntakeSlotSection(
+                              title: slot,
+                              entries: grouped[slot] ?? const [],
+                              onPlanSlot: _openAddFlow,
+                              buildRow: (ctx, entry, detailed) {
+                                return _IntakeItemRow(
+                                  entry: entry,
+                                  showDetails: detailed,
+                                  onToggleTaken: (v) => _toggleTaken(entry, v),
+                                  onTake: () => _toggleTaken(entry, true),
+                                  onEdit: () => _editEntry(entry),
+                                  onDelete: () => _deleteWithUndo(entry),
+                                );
+                              },
+                            ),
                         const SizedBox(height: 8),
                         OutlinedButton(
                           onPressed: _openAddFlow,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: cyan,
-                            side: const BorderSide(color: cyan, width: 1),
+                            side: const BorderSide(
+                              color: Color(0xFF314453),
+                              width: 1,
+                            ),
                             shape: const RoundedRectangleBorder(
                               borderRadius: BorderRadius.zero,
                             ),
@@ -746,7 +807,6 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
                             'ADD ENTRY',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontFamily: 'monospace',
                               fontWeight: FontWeight.w800,
                               letterSpacing: 1.0,
                             ),
@@ -869,109 +929,11 @@ class _IntakeNotchedFramePainter extends CustomPainter {
   }
 }
 
-class _IntakeUnifiedMacroBarPainter extends CustomPainter {
-  final double consumed;
-  final double prognostic;
-  final double target;
-
-  _IntakeUnifiedMacroBarPainter({
-    required this.consumed,
-    required this.prognostic,
-    required this.target,
-  });
-
-  static void _dottedHorizontal(
-    Canvas canvas,
-    double x0,
-    double x1,
-    double y,
-    Paint paint,
-  ) {
-    final step = (paint.strokeWidth <= 1.0) ? 5.0 : 6.0;
-    final r = math.max(0.9, paint.strokeWidth * 0.9);
-    for (var x = x0; x <= x1; x += step) {
-      canvas.drawCircle(Offset(x, y), r, paint);
-    }
-  }
-
-  static void _dottedVertical(
-    Canvas canvas,
-    double x,
-    double y0,
-    double y1,
-    Paint paint,
-  ) {
-    final step = (paint.strokeWidth <= 1.0) ? 4.5 : 5.5;
-    final r = math.max(0.9, paint.strokeWidth * 0.9);
-    for (var y = y0; y <= y1; y += step) {
-      canvas.drawCircle(Offset(x, y), r, paint);
-    }
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    if (w <= 0 || h <= 0) return;
-
-    final t = target > 0 ? target : 1.0;
-    var consPx = (consumed / t) * w;
-    var progPx = (prognostic / t) * w;
-    if (!consPx.isFinite) consPx = 0;
-    if (!progPx.isFinite) progPx = 0;
-    consPx = consPx.clamp(0.0, w);
-    progPx = progPx.clamp(0.0, w);
-    if (progPx < consPx) progPx = consPx;
-
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, h),
-      Paint()..color = const Color(0x2200F3FF),
-    );
-
-    final extW = progPx - consPx;
-    if (extW > 0) {
-      canvas.drawRect(
-        Rect.fromLTWH(consPx, 0, extW, h),
-        Paint()..color = const Color(0x1588CCFF),
-      );
-      final edge = Paint()
-        ..color = const Color(0xAA88CCFF)
-        ..strokeWidth = 1.1
-        ..style = PaintingStyle.fill;
-      _dottedHorizontal(canvas, consPx, progPx, 0.9, edge);
-      _dottedHorizontal(canvas, consPx, progPx, h - 0.9, edge);
-      _dottedVertical(canvas, progPx.clamp(1.0, w - 1), 0.8, h - 0.8, edge);
-    }
-
-    if (consPx > 0) {
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, consPx, h),
-        Paint()..color = const Color(0xFF00F3FF),
-      );
-    }
-
-    canvas.drawRect(
-      Rect.fromLTWH(w - 2, 0, 2, h),
-      Paint()..color = AppColors.cyberGold,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _IntakeUnifiedMacroBarPainter oldDelegate) {
-    return oldDelegate.consumed != consumed ||
-        oldDelegate.prognostic != prognostic ||
-        oldDelegate.target != target;
-  }
-}
-
 class _IntakeDualMacroBar extends StatelessWidget {
   final String label;
-  final double consumed;
-  final double prognostic;
-  final double target;
+  final double consumed, prognostic, target;
   final String unit;
   final int decimals;
-
   const _IntakeDualMacroBar({
     required this.label,
     required this.consumed,
@@ -980,73 +942,16 @@ class _IntakeDualMacroBar extends StatelessWidget {
     required this.unit,
     required this.decimals,
   });
-
-  String _fmt(double v) {
-    if (decimals <= 0) return v.round().toString();
-    return v.toStringAsFixed(decimals);
-  }
-
-  String _shortLabel(String raw) {
-    final t = raw.trim().toUpperCase();
-    if (t.length > 6) return t.substring(0, 6).toUpperCase();
-    return t.toUpperCase();
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final t = target > 0 ? target : 1.0;
-    final u = unit.isEmpty ? '' : unit;
-    final plannedPending = math.max(0.0, prognostic - consumed);
-    final short = _shortLabel(label);
-    final overlayText =
-        '$short: C: ${_fmt(consumed)}$u / T: ${_fmt(target)}$u (P: ${_fmt(plannedPending)}$u)';
-
-    return LayoutBuilder(
-      builder: (context, c) {
-        final fw = c.maxWidth;
-        if (fw <= 0) return const SizedBox(height: 18);
-        return SizedBox(
-          height: 18,
-          width: fw,
-          child: Stack(
-            alignment: Alignment.centerLeft,
-            children: [
-              CustomPaint(
-                size: Size(fw, 18),
-                painter: _IntakeUnifiedMacroBarPainter(
-                  consumed: consumed,
-                  prognostic: prognostic,
-                  target: t,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  overlayText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.cyberGold,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
-                    letterSpacing: 0.2,
-                    shadows: [
-                      Shadow(
-                        color: Color(0xCC000000),
-                        blurRadius: 2,
-                        offset: Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => CyberProgress(
+    label: label,
+    valueLabel:
+        '${consumed.toStringAsFixed(decimals)} / ${prognostic.toStringAsFixed(decimals)} $unit',
+    consumed: consumed,
+    planned: prognostic,
+    target: target,
+    color: AppColors.green,
+  );
 }
 
 class _IntakeSlotSection extends StatefulWidget {
@@ -1071,17 +976,17 @@ class _IntakeSlotSectionState extends State<_IntakeSlotSection> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final l10n = AppLocalizations.of(context)!;
     final entries = widget.entries;
     final planned = entries.where((e) => !e.isTaken).toList();
     final consumed = entries.where((e) => e.isTaken).toList();
 
-    const titleNeon = Color(0xFF00FFFF);
+    const titleNeon = Color(0xFF00E5E8);
     final titleStyle = const TextStyle(
       color: titleNeon,
-      fontFamily: 'monospace',
+
       fontWeight: FontWeight.bold,
       letterSpacing: 1.4,
       fontSize: 16,
@@ -1096,7 +1001,7 @@ class _IntakeSlotSectionState extends State<_IntakeSlotSection> {
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         onTap: widget.onPlanSlot,
-        splashColor: const Color(0x2200F3FF),
+        splashColor: const Color(0xFF243340),
         highlightColor: Colors.transparent,
         child: LayoutBuilder(
           builder: (context, c) {
@@ -1140,8 +1045,7 @@ class _IntakeSlotSectionState extends State<_IntakeSlotSection> {
                                 style: IconButton.styleFrom(
                                   minimumSize: const Size(52, 52),
                                   padding: const EdgeInsets.all(13),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.padded,
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                 ),
                                 constraints: const BoxConstraints(
                                   minWidth: 52,
@@ -1154,8 +1058,9 @@ class _IntakeSlotSectionState extends State<_IntakeSlotSection> {
                                       : Icons.visibility,
                                   size: 26,
                                   color: _detailed
-                                      ? AppColors.cyberGold
-                                          .withValues(alpha: 0.75)
+                                      ? AppColors.cyberGold.withValues(
+                                          alpha: 0.75,
+                                        )
                                       : AppColors.cyberGold,
                                 ),
                                 tooltip: _detailed
@@ -1169,8 +1074,8 @@ class _IntakeSlotSectionState extends State<_IntakeSlotSection> {
                     ),
                     DefaultTextStyle(
                       style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
+                        color: Color(0xFFE6EDF3),
+
                         letterSpacing: 0.4,
                       ),
                       child: Column(
@@ -1193,8 +1098,8 @@ class _IntakeSlotSectionState extends State<_IntakeSlotSection> {
                             Text(
                               l10n.fuelNoItemsBlock,
                               style: const TextStyle(
-                                color: Color(0x8800F3FF),
-                                fontFamily: 'monospace',
+                                color: Color(0xFF8A9BAD),
+
                                 fontSize: 11,
                                 height: 1.3,
                               ),
@@ -1270,7 +1175,7 @@ class _IntakeItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     const gold = AppColors.cyberGold;
     const ruby = Color(0xFFE91E63);
     final loc = context.l10n;
@@ -1332,7 +1237,7 @@ class _IntakeItemRow extends StatelessWidget {
                         loc.missed,
                         style: const TextStyle(
                           color: Colors.red,
-                          fontFamily: 'monospace',
+
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.8,
                           fontSize: 11,
@@ -1350,7 +1255,7 @@ class _IntakeItemRow extends StatelessWidget {
                       _TagChip(label: isMed ? 'MED' : 'SUPP', color: accent),
                       _TagChip(
                         label: entry.scheduleBlock.toUpperCase(),
-                        color: const Color(0x8800F3FF),
+                        color: const Color(0xFF8A9BAD),
                       ),
                       if (entry.notes.trim().isNotEmpty)
                         Text(
@@ -1358,7 +1263,6 @@ class _IntakeItemRow extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFF757575),
-                            fontFamily: 'monospace',
                           ),
                         ),
                     ],
@@ -1371,10 +1275,10 @@ class _IntakeItemRow extends StatelessWidget {
             ElevatedButton(
               onPressed: onTake,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF050510),
-                foregroundColor: const Color(0xFF00F3FF),
+                backgroundColor: const Color(0xFF070B12),
+                foregroundColor: const Color(0xFF00E5E8),
                 elevation: 0,
-                side: const BorderSide(color: Color(0xFF00F3FF), width: 1),
+                side: const BorderSide(color: Color(0xFF00E5E8), width: 1),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 8,
@@ -1389,14 +1293,13 @@ class _IntakeItemRow extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  fontFamily: 'monospace',
                 ),
               ),
             ),
             IconButton(
               onPressed: onEdit,
               icon: const Icon(Icons.edit_outlined, size: 20),
-              color: const Color(0xFF00F3FF),
+              color: const Color(0xFF00E5E8),
               tooltip: loc.edit,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               padding: EdgeInsets.zero,
@@ -1404,7 +1307,7 @@ class _IntakeItemRow extends StatelessWidget {
             IconButton(
               onPressed: onDelete,
               icon: const Icon(Icons.delete_outline, size: 20),
-              color: const Color(0xFF00F3FF),
+              color: const Color(0xFF00E5E8),
               tooltip: loc.delete,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               padding: EdgeInsets.zero,
@@ -1421,7 +1324,7 @@ class _IntakeItemRow extends StatelessWidget {
             IconButton(
               onPressed: onEdit,
               icon: const Icon(Icons.edit_outlined, size: 20),
-              color: const Color(0xFF00F3FF),
+              color: const Color(0xFF00E5E8),
               tooltip: loc.edit,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               padding: EdgeInsets.zero,
@@ -1429,7 +1332,7 @@ class _IntakeItemRow extends StatelessWidget {
             IconButton(
               onPressed: onDelete,
               icon: const Icon(Icons.delete_outline, size: 20),
-              color: const Color(0xFF00F3FF),
+              color: const Color(0xFF00E5E8),
               tooltip: loc.delete,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               padding: EdgeInsets.zero,
@@ -1510,8 +1413,8 @@ class _EditPickDialogState extends State<_EditPickDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     const gold = AppColors.cyberGold;
     final isMed = widget.entry.type == _IntakeType.medication;
     final accent = isMed ? gold : cyan;
@@ -1533,8 +1436,8 @@ class _EditPickDialogState extends State<_EditPickDialog> {
             Text(
               widget.entry.name,
               style: const TextStyle(
-                color: cyan,
-                fontFamily: 'monospace',
+                color: Color(0xFFE6EDF3),
+
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1580,10 +1483,7 @@ class _EditPickDialogState extends State<_EditPickDialog> {
                     onChanged: (v) => setState(() => _block = v ?? _block),
                     decoration: InputDecoration(
                       labelText: loc.timeBlockLabel,
-                      labelStyle: TextStyle(
-                        color: accent,
-                        fontFamily: 'monospace',
-                      ),
+                      labelStyle: TextStyle(color: accent),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
                         borderSide: BorderSide(color: accent, width: 1),
@@ -1606,16 +1506,10 @@ class _EditPickDialogState extends State<_EditPickDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    style: const TextStyle(
-                      color: cyan,
-                      fontFamily: 'monospace',
-                    ),
+                    style: const TextStyle(color: Color(0xFFE6EDF3)),
                     decoration: InputDecoration(
                       labelText: 'Amount',
-                      labelStyle: TextStyle(
-                        color: accent,
-                        fontFamily: 'monospace',
-                      ),
+                      labelStyle: TextStyle(color: accent),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
                         borderSide: BorderSide(color: accent, width: 1),
@@ -1637,10 +1531,7 @@ class _EditPickDialogState extends State<_EditPickDialog> {
                     onChanged: (v) => setState(() => _unit = v ?? _unit),
                     decoration: InputDecoration(
                       labelText: 'Unit',
-                      labelStyle: TextStyle(
-                        color: accent,
-                        fontFamily: 'monospace',
-                      ),
+                      labelStyle: TextStyle(color: accent),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
                         borderSide: BorderSide(color: accent, width: 1),
@@ -1658,7 +1549,10 @@ class _EditPickDialogState extends State<_EditPickDialog> {
             TextField(
               controller: _notesCtrl,
               maxLines: 2,
-              style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+              style: const TextStyle(
+                color: Color(0xFFE6EDF3),
+                fontFamily: 'monospace',
+              ),
               decoration: InputDecoration(
                 labelText: 'Notes (optional)',
                 labelStyle: TextStyle(color: accent, fontFamily: 'monospace'),
@@ -1721,7 +1615,7 @@ class _TagChip extends StatelessWidget {
         label,
         style: TextStyle(
           color: color,
-          fontFamily: 'monospace',
+
           fontSize: 10,
           fontWeight: FontWeight.w900,
           letterSpacing: 0.9,
@@ -1754,7 +1648,7 @@ class _CombinedLibrarySheet extends StatefulWidget {
     required DateTime selectedDay,
     required VoidCallback onLogged,
   }) {
-    const bg = Color(0xFF050510);
+    const bg = Color(0xFF070B12);
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -2032,8 +1926,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
     final notifCategory = isSupplement
         ? VitalityCalendarCategory.supplements
         : VitalityCalendarCategory.medications;
-    final notifTitle =
-        VitalityNotificationCopy.buildTitle(notifCategory);
+    final notifTitle = VitalityNotificationCopy.buildTitle(notifCategory);
     final notifBody = VitalityNotificationCopy.buildBody(
       category: notifCategory,
       itemName: item.name,
@@ -2150,8 +2043,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     const gold = AppColors.cyberGold;
 
     final hasResults = _results.isNotEmpty;
@@ -2170,7 +2063,9 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: cyan, width: 2)),
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFF314453), width: 1),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -2185,15 +2080,12 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
                         child: TextField(
                           controller: _controller,
                           onChanged: _applyFilter,
-                          style: const TextStyle(
-                            color: cyan,
-                            fontFamily: 'monospace',
-                          ),
+                          style: const TextStyle(color: Color(0xFFE6EDF3)),
                           decoration: InputDecoration(
                             hintText: 'Search supplements + meds...',
                             hintStyle: const TextStyle(
                               color: Color(0xFF757575),
-                              fontFamily: 'monospace',
+
                               fontSize: 13,
                             ),
                             prefixIcon: const Icon(Icons.search),
@@ -2220,7 +2112,10 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
                             ),
                             enabledBorder: const OutlineInputBorder(
                               borderRadius: BorderRadius.zero,
-                              borderSide: BorderSide(color: cyan, width: 1),
+                              borderSide: BorderSide(
+                                color: Color(0xFF314453),
+                                width: 1,
+                              ),
                             ),
                             focusedBorder: const OutlineInputBorder(
                               borderRadius: BorderRadius.zero,
@@ -2240,7 +2135,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
                           padding: const EdgeInsets.all(16),
                           child: SelectableText(
                             _error.toString(),
-                            style: const TextStyle(color: cyan),
+                            style: const TextStyle(color: Color(0xFFE6EDF3)),
                           ),
                         )
                       : ListView(
@@ -2251,7 +2146,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
                                   border: Border.all(
-                                    color: const Color(0x3300F3FF),
+                                    color: const Color(0xFF314453),
                                   ),
                                 ),
                                 child: Column(
@@ -2261,8 +2156,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
                                     const Text(
                                       'Not found?',
                                       style: TextStyle(
-                                        color: cyan,
-                                        fontFamily: 'monospace',
+                                        color: Color(0xFFE6EDF3),
+
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),
@@ -2315,8 +2210,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
                                 title: Text(
                                   item.name,
                                   style: const TextStyle(
-                                    color: cyan,
-                                    fontFamily: 'monospace',
+                                    color: Color(0xFFE6EDF3),
+
                                     letterSpacing: 0.5,
                                   ),
                                 ),
@@ -2460,8 +2355,8 @@ class _LogPickDialogState extends State<_LogPickDialog> {
   @override
   Widget build(BuildContext context) {
     debugPrint('DEBUG: Attempting to render ScheduleSelector');
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     const gold = AppColors.cyberGold;
     final accent = widget.type == _IntakeType.medication ? gold : cyan;
     final units = widget.type == _IntakeType.medication
@@ -2484,8 +2379,8 @@ class _LogPickDialogState extends State<_LogPickDialog> {
             Text(
               widget.name,
               style: const TextStyle(
-                color: cyan,
-                fontFamily: 'monospace',
+                color: Color(0xFFE6EDF3),
+
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -2497,7 +2392,6 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                   label: Text(
                     loc.intakeAddModeLogNow,
                     style: const TextStyle(
-                      fontFamily: 'monospace',
                       fontWeight: FontWeight.w800,
                       fontSize: 11,
                     ),
@@ -2508,7 +2402,6 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                   label: Text(
                     loc.intakeAddModePlan,
                     style: const TextStyle(
-                      fontFamily: 'monospace',
                       fontWeight: FontWeight.w800,
                       fontSize: 11,
                     ),
@@ -2528,11 +2421,7 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                   return cyan;
                 }),
                 textStyle: WidgetStateProperty.all(
-                  const TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                  ),
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
                 ),
                 side: WidgetStateProperty.all(
                   BorderSide(color: accent, width: 1),
@@ -2548,7 +2437,7 @@ class _LogPickDialogState extends State<_LogPickDialog> {
               loc.intakeAddModeHint,
               style: TextStyle(
                 color: accent.withValues(alpha: 0.85),
-                fontFamily: 'monospace',
+
                 fontSize: 10,
                 height: 1.35,
               ),
@@ -2595,10 +2484,7 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                     onChanged: (v) => setState(() => _block = v ?? _block),
                     decoration: InputDecoration(
                       labelText: loc.timeBlockLabel,
-                      labelStyle: TextStyle(
-                        color: accent,
-                        fontFamily: 'monospace',
-                      ),
+                      labelStyle: TextStyle(color: accent),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
                         borderSide: BorderSide(color: accent, width: 1),
@@ -2621,16 +2507,10 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    style: const TextStyle(
-                      color: cyan,
-                      fontFamily: 'monospace',
-                    ),
+                    style: const TextStyle(color: Color(0xFFE6EDF3)),
                     decoration: InputDecoration(
                       labelText: 'Amount',
-                      labelStyle: TextStyle(
-                        color: accent,
-                        fontFamily: 'monospace',
-                      ),
+                      labelStyle: TextStyle(color: accent),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
                         borderSide: BorderSide(color: accent, width: 1),
@@ -2652,10 +2532,7 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                     onChanged: (v) => setState(() => _unit = v ?? _unit),
                     decoration: InputDecoration(
                       labelText: 'Unit',
-                      labelStyle: TextStyle(
-                        color: accent,
-                        fontFamily: 'monospace',
-                      ),
+                      labelStyle: TextStyle(color: accent),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
                         borderSide: BorderSide(color: accent, width: 1),
@@ -2686,7 +2563,10 @@ class _LogPickDialogState extends State<_LogPickDialog> {
             const SizedBox(height: 10),
             TextField(
               controller: _notes,
-              style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+              style: const TextStyle(
+                color: Color(0xFFE6EDF3),
+                fontFamily: 'monospace',
+              ),
               decoration: InputDecoration(
                 labelText: 'Notes (optional)',
                 labelStyle: TextStyle(color: accent, fontFamily: 'monospace'),

@@ -165,10 +165,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   }
 
   void _showExportSheet() {
-    final cyan = const Color(0xFF00F3FF);
+    final cyan = const Color(0xFF00E5E8);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF050510),
+      backgroundColor: const Color(0xFF070B12),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       builder: (ctx) {
         final loc = AppLocalizations.of(ctx)!;
@@ -182,8 +182,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 Text(
                   loc.printExport,
                   style: TextStyle(
-                    color: cyan,
-                    fontFamily: 'monospace',
+                    color: Color(0xFFE6EDF3),
+
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1,
                   ),
@@ -193,10 +193,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                   leading: Icon(Icons.today, color: cyan),
                   title: Text(
                     loc.printDailyPlanTitle,
-                    style: TextStyle(
-                      color: cyan,
-                      fontFamily: 'monospace',
-                    ),
+                    style: TextStyle(color: Color(0xFFE6EDF3)),
                   ),
                   subtitle: Text(
                     loc.analyticsDailyPlanSubtitle(_ymd(_dailyExportDate)),
@@ -214,10 +211,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                   leading: Icon(Icons.table_chart_outlined, color: cyan),
                   title: Text(
                     loc.exportWeeklySummaryTitle,
-                    style: TextStyle(
-                      color: cyan,
-                      fontFamily: 'monospace',
-                    ),
+                    style: TextStyle(color: Color(0xFFE6EDF3)),
                   ),
                   subtitle: Text(
                     loc.analyticsWeeklySubtitle(
@@ -245,12 +239,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   String _shortDay(DateTime d) => '${d.month}/${d.day}';
 
   Widget _fuelTab(AppLocalizations loc) {
-    const cyan = Color(0xFF00F3FF);
     if (_fuel.isEmpty) {
       return Center(
         child: Text(
           loc.analyticsNoDaysInRange,
-          style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+          style: const TextStyle(
+            color: Color(0xFFE6EDF3),
+            fontFamily: 'monospace',
+          ),
         ),
       );
     }
@@ -280,14 +276,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         gridData: FlGridData(
           show: true,
           drawVerticalLine: true,
-          getDrawingHorizontalLine: (v) => FlLine(
-            color: const Color(0x3300F3FF),
-            strokeWidth: 1,
-          ),
-          getDrawingVerticalLine: (v) => FlLine(
-            color: const Color(0x2200F3FF),
-            strokeWidth: 1,
-          ),
+          getDrawingHorizontalLine: (v) =>
+              FlLine(color: const Color(0xFF314453), strokeWidth: 1),
+          getDrawingVerticalLine: (v) =>
+              FlLine(color: const Color(0xFF243340), strokeWidth: 1),
         ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
@@ -298,10 +290,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               reservedSize: 44,
               getTitlesWidget: (v, m) => Text(
                 v.round().toString(),
-                style: const TextStyle(
-                  color: Color(0x8800F3FF),
-                  fontSize: 10,
-                ),
+                style: const TextStyle(color: Color(0xFF8A9BAD), fontSize: 10),
               ),
             ),
           ),
@@ -319,7 +308,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                   child: Text(
                     _shortDay(_fuel[i].day),
                     style: const TextStyle(
-                      color: Color(0x8800F3FF),
+                      color: Color(0xFF8A9BAD),
                       fontSize: 10,
                     ),
                   ),
@@ -331,8 +320,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         borderData: FlBorderData(
           show: true,
           border: const Border(
-            bottom: BorderSide(color: Color(0x4400F3FF)),
-            left: BorderSide(color: Color(0x4400F3FF)),
+            bottom: BorderSide(color: Color(0xFF314453)),
+            left: BorderSide(color: Color(0xFF314453)),
           ),
         ),
         lineBarsData: [
@@ -374,8 +363,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         Text(
           loc.analyticsConsumedCaloriesTitle,
           style: const TextStyle(
-            color: cyan,
-            fontFamily: 'monospace',
+            color: Color(0xFFE6EDF3),
+
             fontWeight: FontWeight.w800,
             letterSpacing: 0.8,
             fontSize: 11,
@@ -387,11 +376,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               loc.analyticsNoConsumedFood,
-              style: const TextStyle(
-                color: Color(0x8800F3FF),
-                fontFamily: 'monospace',
-                fontSize: 11,
-              ),
+              style: const TextStyle(color: Color(0xFF8A9BAD), fontSize: 11),
             ),
           ),
         SizedBox(
@@ -400,7 +385,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
             lineData(
               spots: calSpots,
               maxY: maxYCal,
-              color: const Color(0xFF00F3FF),
+              color: const Color(0xFF00E5E8),
             ),
           ),
         ),
@@ -408,8 +393,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         Text(
           loc.analyticsGlycemicTitle,
           style: const TextStyle(
-            color: cyan,
-            fontFamily: 'monospace',
+            color: Color(0xFFE6EDF3),
+
             fontWeight: FontWeight.w800,
             letterSpacing: 0.8,
             fontSize: 11,
@@ -421,11 +406,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               loc.analyticsNoGiData,
-              style: const TextStyle(
-                color: Color(0x8800F3FF),
-                fontFamily: 'monospace',
-                fontSize: 11,
-              ),
+              style: const TextStyle(color: Color(0xFF8A9BAD), fontSize: 11),
             ),
           ),
         SizedBox(
@@ -442,8 +423,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         Text(
           loc.analyticsSourceDailyLogs,
           style: TextStyle(
-            color: cyan.withValues(alpha: 0.55),
-            fontFamily: 'monospace',
+            color: Color(0xFFE6EDF3).withValues(alpha: 0.55),
+
             fontSize: 10,
           ),
         ),
@@ -457,12 +438,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     String title, {
     String? sourceLine,
   }) {
-    const cyan = Color(0xFF00F3FF);
     if (data.isEmpty) {
       return Center(
         child: Text(
           loc.analyticsNoDataForRange,
-          style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+          style: const TextStyle(
+            color: Color(0xFFE6EDF3),
+            fontFamily: 'monospace',
+          ),
         ),
       );
     }
@@ -506,8 +489,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         Text(
           title,
           style: const TextStyle(
-            color: cyan,
-            fontFamily: 'monospace',
+            color: Color(0xFFE6EDF3),
+
             fontWeight: FontWeight.w800,
             fontSize: 11,
             letterSpacing: 0.8,
@@ -516,9 +499,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         const SizedBox(height: 6),
         Row(
           children: [
-            _LegendDot(color: const Color(0xFF4CAF50), label: loc.analyticsLegendTaken),
+            _LegendDot(
+              color: const Color(0xFF4CAF50),
+              label: loc.analyticsLegendTaken,
+            ),
             const SizedBox(width: 16),
-            _LegendDot(color: const Color(0xFFE53935), label: loc.analyticsLegendMissed),
+            _LegendDot(
+              color: const Color(0xFFE53935),
+              label: loc.analyticsLegendMissed,
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -530,10 +519,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               maxY: maxY,
               gridData: FlGridData(
                 show: true,
-                getDrawingHorizontalLine: (v) => FlLine(
-                  color: const Color(0x3300F3FF),
-                  strokeWidth: 1,
-                ),
+                getDrawingHorizontalLine: (v) =>
+                    FlLine(color: const Color(0xFF314453), strokeWidth: 1),
               ),
               titlesData: FlTitlesData(
                 topTitles: const AxisTitles(),
@@ -545,7 +532,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                     getTitlesWidget: (v, m) => Text(
                       v.round().toString(),
                       style: const TextStyle(
-                        color: Color(0x8800F3FF),
+                        color: Color(0xFF8A9BAD),
                         fontSize: 10,
                       ),
                     ),
@@ -564,7 +551,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                         child: Text(
                           _shortDay(data[i].day),
                           style: const TextStyle(
-                            color: Color(0x8800F3FF),
+                            color: Color(0xFF8A9BAD),
                             fontSize: 10,
                           ),
                         ),
@@ -576,8 +563,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
               borderData: FlBorderData(
                 show: true,
                 border: const Border(
-                  bottom: BorderSide(color: Color(0x4400F3FF)),
-                  left: BorderSide(color: Color(0x4400F3FF)),
+                  bottom: BorderSide(color: Color(0xFF314453)),
+                  left: BorderSide(color: Color(0xFF314453)),
                 ),
               ),
               barGroups: groups,
@@ -588,8 +575,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         Text(
           loc.analyticsMissedExplainer,
           style: TextStyle(
-            color: cyan.withValues(alpha: 0.55),
-            fontFamily: 'monospace',
+            color: Color(0xFFE6EDF3).withValues(alpha: 0.55),
+
             fontSize: 10,
           ),
         ),
@@ -598,8 +585,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           Text(
             sourceLine,
             style: TextStyle(
-              color: cyan.withValues(alpha: 0.55),
-              fontFamily: 'monospace',
+              color: Color(0xFFE6EDF3).withValues(alpha: 0.55),
+
               fontSize: 10,
             ),
           ),
@@ -610,8 +597,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final l10n = AppLocalizations.of(context)!;
 
     final uid = _repo.currentUserId;
@@ -623,7 +610,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: cyan,
-          unselectedLabelColor: const Color(0x8800F3FF),
+          unselectedLabelColor: const Color(0xFF8A9BAD),
           indicatorColor: cyan,
           tabs: [
             Tab(text: l10n.navFuel),
@@ -640,111 +627,102 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         icon: const Icon(Icons.print_outlined),
         label: Text(
           l10n.printExport,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11),
         ),
       ),
       body: uid == null
           ? Center(
               child: Text(
                 l10n.msgSignInReports,
-                style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: const TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
               ),
             )
           : _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: SelectableText(
-                          _error!,
-                          style: const TextStyle(color: cyan),
-                        ),
-                      ),
-                    )
-                  : Column(
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: SelectableText(
+                  _error!,
+                  style: const TextStyle(color: Color(0xFFE6EDF3)),
+                ),
+              ),
+            )
+          : Column(
+              children: [
+                Material(
+                  color: bg,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Material(
-                          color: bg,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                OutlinedButton.icon(
-                                  onPressed: _pickRange,
-                                  icon: const Icon(Icons.date_range),
-                                  label: Text(
-                                    l10n.analyticsRangeButton(
-                                      _ymd(_rangeStart),
-                                      _ymd(_rangeEnd),
-                                    ),
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: cyan,
-                                    side: const BorderSide(color: cyan),
-                                    shape: const RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.zero,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                OutlinedButton.icon(
-                                  onPressed: _pickDailyExportDate,
-                                  icon: const Icon(Icons.edit_calendar_outlined),
-                                  label: Text(
-                                    l10n.analyticsDailyPlanPdfDate(
-                                      _ymd(_dailyExportDate),
-                                    ),
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFF88CCFF),
-                                    side: const BorderSide(
-                                      color: Color(0xFF88CCFF),
-                                    ),
-                                    shape: const RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.zero,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                        OutlinedButton.icon(
+                          onPressed: _pickRange,
+                          icon: const Icon(Icons.date_range),
+                          label: Text(
+                            l10n.analyticsRangeButton(
+                              _ymd(_rangeStart),
+                              _ymd(_rangeEnd),
+                            ),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: cyan,
+                            side: const BorderSide(color: cyan),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.zero,
                             ),
                           ),
                         ),
-                        Expanded(
-                          child: TabBarView(
-                            controller: _tabController,
-                            children: [
-                              _fuelTab(l10n),
-                              _adherenceTab(
-                                l10n,
-                                _supps,
-                                l10n.analyticsSuppAdherenceTitle,
-                                sourceLine: l10n.analyticsSourceDailyLogsShort,
-                              ),
-                              _adherenceTab(
-                                l10n,
-                                _meds,
-                                l10n.analyticsMedAdherenceTitle,
-                                sourceLine: l10n.analyticsSourceMedLogs,
-                              ),
-                            ],
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: _pickDailyExportDate,
+                          icon: const Icon(Icons.edit_calendar_outlined),
+                          label: Text(
+                            l10n.analyticsDailyPlanPdfDate(
+                              _ymd(_dailyExportDate),
+                            ),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF88CCFF),
+                            side: const BorderSide(color: Color(0xFF88CCFF)),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.zero,
+                            ),
                           ),
                         ),
                       ],
                     ),
+                  ),
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _fuelTab(l10n),
+                      _adherenceTab(
+                        l10n,
+                        _supps,
+                        l10n.analyticsSuppAdherenceTitle,
+                        sourceLine: l10n.analyticsSourceDailyLogsShort,
+                      ),
+                      _adherenceTab(
+                        l10n,
+                        _meds,
+                        l10n.analyticsMedAdherenceTitle,
+                        sourceLine: l10n.analyticsSourceMedLogs,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -760,19 +738,11 @@ class _LegendDot extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 10,
-          height: 10,
-          color: color,
-        ),
+        Container(width: 10, height: 10, color: color),
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFF00F3FF),
-            fontFamily: 'monospace',
-            fontSize: 11,
-          ),
+          style: const TextStyle(color: Color(0xFFE6EDF3), fontSize: 11),
         ),
       ],
     );

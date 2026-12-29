@@ -5,6 +5,8 @@ import 'package:bio_cyber_os/l10n/app_localizations.dart';
 
 import '../mood_sleep.dart';
 import '../symptom_names.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/cyber_panel.dart';
 
 class CheckInScreen extends StatefulWidget {
   const CheckInScreen({super.key});
@@ -122,9 +124,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
     final res = await showDialog<_FeelLogDraft?>(
       context: context,
-      builder: (_) => _CheckInDialog(
-        initialCreatedAtLocal: initialCreatedAtLocal,
-      ),
+      builder: (_) =>
+          _CheckInDialog(initialCreatedAtLocal: initialCreatedAtLocal),
     );
     if (res == null) return;
 
@@ -133,9 +134,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
       if (uid == null) {
         if (!mounted) return;
         final loc = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.msgSignInSave)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(loc.msgSignInSave)));
         return;
       }
       if (!mounted) return;
@@ -156,9 +157,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
       await _fetch();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -168,7 +169,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
     DateTime createdLocal;
     try {
-      createdLocal = DateTime.parse((row['created_at'] ?? '').toString()).toLocal();
+      createdLocal = DateTime.parse(
+        (row['created_at'] ?? '').toString(),
+      ).toLocal();
     } catch (_) {
       createdLocal = DateTime.now();
     }
@@ -216,9 +219,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
       if (uid == null) {
         if (!mounted) return;
         final loc = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.msgSignInSave)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(loc.msgSignInSave)));
         return;
       }
       if (!mounted) return;
@@ -240,9 +243,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
       await _fetch();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -265,9 +268,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
         return name; // already exists
       }
       if (!mounted) return null;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
       return null;
     }
   }
@@ -279,7 +282,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
     if (uid == null) return;
     final messenger = ScaffoldMessenger.of(context);
 
-    final idx = _rows.indexWhere((r) => (r['id'] ?? '').toString().trim() == id);
+    final idx = _rows.indexWhere(
+      (r) => (r['id'] ?? '').toString().trim() == id,
+    );
     if (idx < 0) return;
     final removed = row;
 
@@ -355,8 +360,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     const ruby = Color(0xFFE91E63);
     final l10n = AppLocalizations.of(context)!;
 
@@ -386,12 +391,14 @@ class _CheckInScreenState extends State<CheckInScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: cyan, width: 2)),
+              border: Border(
+                bottom: BorderSide(color: Color(0xFF314453), width: 1),
+              ),
             ),
             child: DefaultTextStyle(
               style: const TextStyle(
-                color: cyan,
-                fontFamily: 'monospace',
+                color: Color(0xFFE6EDF3),
+
                 letterSpacing: 0.6,
                 fontSize: 13,
               ),
@@ -418,7 +425,6 @@ class _CheckInScreenState extends State<CheckInScreen> {
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.2,
-                            fontFamily: 'monospace',
                           ),
                         ),
                       ),
@@ -438,240 +444,244 @@ class _CheckInScreenState extends State<CheckInScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: SelectableText(
-                          _error!,
-                          style: const TextStyle(color: cyan),
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: SelectableText(
+                      _error!,
+                      style: const TextStyle(color: Color(0xFFE6EDF3)),
+                    ),
+                  )
+                : _rows.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(
+                        l10n.checkInNoLogsToday,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF8A9BAD),
+
+                          fontSize: 13,
+                          height: 1.35,
                         ),
-                      )
-                    : _rows.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Text(
-                                l10n.checkInNoLogsToday,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Color(0x8800F3FF),
-                                  fontFamily: 'monospace',
-                                  fontSize: 13,
-                                  height: 1.35,
-                                ),
-                              ),
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                    itemCount: _rows.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return _TelemetrySummary(row: _rows.first);
+                      }
+                      final row = _rows[index - 1];
+                      final time = _fmtTime(row['created_at']);
+
+                      final temp = row['body_temp'];
+                      final hr = row['heart_rate'];
+                      final spo2 = row['spo2'];
+                      final glucose = row['glucose'];
+                      final bp = _fmtBp(row);
+
+                      String? fmtNum(
+                        dynamic v, {
+                        int? decimals,
+                        String suffix = '',
+                      }) {
+                        if (v == null) return null;
+                        final n = v is num
+                            ? v.toDouble()
+                            : double.tryParse(v.toString());
+                        if (n == null) return null;
+                        final t = decimals == null
+                            ? n.toString()
+                            : n.toStringAsFixed(decimals);
+                        return '$t$suffix';
+                      }
+
+                      final vitalsParts = <String>[
+                        if (fmtNum(temp, decimals: 1, suffix: '°C') != null)
+                          'Temp ${fmtNum(temp, decimals: 1, suffix: '°C')}',
+                        if (hr != null)
+                          'Pulse ${(hr is num ? hr.toInt() : hr).toString()} BPM',
+                        if (bp.isNotEmpty) 'BP $bp',
+                        if (spo2 != null)
+                          'SpO2 ${(spo2 is num ? spo2.toInt() : spo2).toString()}%',
+                        if (fmtNum(glucose, decimals: 1, suffix: '') != null)
+                          'Glu ${fmtNum(glucose, decimals: 1)}',
+                      ];
+
+                      final mood = row['mood'];
+                      final sleep = row['sleep_hours'];
+                      final moodSleep = _moodSleepLines(
+                        mood is num ? mood.toInt() : null,
+                        sleep is num ? sleep.toDouble() : null,
+                      );
+
+                      final feelLabel = _nonEmpty(row['symptom_type']);
+                      final intensity = row['intensity'];
+                      final intensityInt = intensity is num
+                          ? intensity.toInt()
+                          : int.tryParse((intensity ?? '').toString());
+                      final feelLine = feelLabel.isNotEmpty
+                          ? (intensityInt != null
+                                ? '$feelLabel — $intensityInt/10'
+                                : feelLabel)
+                          : '';
+
+                      final notes = _nonEmpty(row['notes']);
+                      final id = (row['id'] ?? '').toString();
+
+                      final tile = InkWell(
+                        onTap: () => _openEditDialog(row),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: AppColors.outline,
+                              width: 1,
                             ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-                            itemCount: _rows.length,
-                            itemBuilder: (context, index) {
-                              final row = _rows[index];
-                              final time = _fmtTime(row['created_at']);
-
-                              final temp = row['body_temp'];
-                              final hr = row['heart_rate'];
-                              final spo2 = row['spo2'];
-                              final glucose = row['glucose'];
-                              final bp = _fmtBp(row);
-
-                              String? fmtNum(dynamic v,
-                                  {int? decimals, String suffix = ''}) {
-                                if (v == null) return null;
-                                final n = v is num
-                                    ? v.toDouble()
-                                    : double.tryParse(v.toString());
-                                if (n == null) return null;
-                                final t = decimals == null
-                                    ? n.toString()
-                                    : n.toStringAsFixed(decimals);
-                                return '$t$suffix';
-                              }
-
-                              final vitalsParts = <String>[
-                                if (fmtNum(temp, decimals: 1, suffix: '°C') !=
-                                    null)
-                                  'Temp ${fmtNum(temp, decimals: 1, suffix: '°C')}',
-                                if (hr != null)
-                                  'Pulse ${(hr is num ? hr.toInt() : hr).toString()} BPM',
-                                if (bp.isNotEmpty) 'BP $bp',
-                                if (spo2 != null)
-                                  'SpO2 ${(spo2 is num ? spo2.toInt() : spo2).toString()}%',
-                                if (fmtNum(glucose, decimals: 1, suffix: '') !=
-                                    null)
-                                  'Glu ${fmtNum(glucose, decimals: 1)}',
-                              ];
-
-                              final mood = row['mood'];
-                              final sleep = row['sleep_hours'];
-                              final moodSleep = _moodSleepLines(
-                                mood is num ? mood.toInt() : null,
-                                sleep is num ? sleep.toDouble() : null,
-                              );
-
-                              final feelLabel = _nonEmpty(row['symptom_type']);
-                              final intensity = row['intensity'];
-                              final intensityInt = intensity is num
-                                  ? intensity.toInt()
-                                  : int.tryParse((intensity ?? '').toString());
-                              final feelLine = feelLabel.isNotEmpty
-                                  ? (intensityInt != null
-                                      ? '$feelLabel — $intensityInt/10'
-                                      : feelLabel)
-                                  : '';
-
-                              final notes = _nonEmpty(row['notes']);
-                              final id = (row['id'] ?? '').toString();
-
-                              final tile = InkWell(
-                                onTap: () => _openEditDialog(row),
-                                child: Container(
-                                  margin: const EdgeInsets.only(bottom: 10),
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: bg,
-                                    border: Border.all(color: cyan, width: 1),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x2200F3FF),
-                                        blurRadius: 8,
-                                      ),
-                                    ],
-                                  ),
-                                  child: DefaultTextStyle(
-                                    style: const TextStyle(
-                                      color: cyan,
-                                      fontFamily: 'monospace',
-                                      letterSpacing: 0.4,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              time,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 1.0,
-                                              ),
-                                            ),
-                                            const Spacer(),
-                                            IconButton(
-                                              tooltip: l10n.edit,
-                                              onPressed: () =>
-                                                  _openEditDialog(row),
-                                              constraints:
-                                                  const BoxConstraints.tightFor(
-                                                width: 36,
-                                                height: 36,
-                                              ),
-                                              padding: EdgeInsets.zero,
-                                              icon: const Icon(
-                                                Icons.edit_outlined,
-                                                size: 20,
-                                                color: cyan,
-                                              ),
-                                            ),
-                                            IconButton(
-                                              onPressed: id.isEmpty
-                                                  ? null
-                                                  : () => _deleteWithUndo(row),
-                                              icon: Icon(
-                                                Icons.delete_outline,
-                                                color: ruby.withValues(alpha: 0.85),
-                                              ),
-                                              tooltip: l10n.delete,
-                                              constraints:
-                                                  const BoxConstraints.tightFor(
-                                                width: 36,
-                                                height: 36,
-                                              ),
-                                              padding: EdgeInsets.zero,
-                                            ),
-                                          ],
-                                        ),
-                                        if (vitalsParts.isNotEmpty) ...[
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            vitalsParts.join('  ·  '),
-                                            style: const TextStyle(
-                                              color: Color(0xAA00F3FF),
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ],
-                                        if (feelLine.isNotEmpty) ...[
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            feelLine,
-                                            style: const TextStyle(
-                                              color: cyan,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 0.6,
-                                            ),
-                                          ),
-                                        ],
-                                        if (moodSleep.isNotEmpty) ...[
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            moodSleep.join('  ·  '),
-                                            style: const TextStyle(
-                                              color: Color(0xAA00F3FF),
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ],
-                                        if (notes.isNotEmpty) ...[
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            notes,
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-
-                              if (id.isEmpty) return tile;
-
-                              return Dismissible(
-                                key: ValueKey('check_in_log:$id'),
-                                direction: DismissDirection.endToStart,
-                                confirmDismiss: (_) async {
-                                  // Always allow swipe; actual delete is delayed with UNDO.
-                                  return true;
-                                },
-                                onDismissed: (_) {
-                                  _deleteWithUndo(row);
-                                },
-                                background: Container(
-                                  alignment: Alignment.centerRight,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: ruby.withValues(alpha: 0.15),
-                                    border: Border.all(
-                                      color: ruby.withValues(alpha: 0.5),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.delete_outline,
-                                    color: Color(0xFFE91E63),
-                                  ),
-                                ),
-                                child: tile,
-                              );
-                            },
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0xFF243340),
+                                blurRadius: 8,
+                              ),
+                            ],
                           ),
+                          child: DefaultTextStyle(
+                            style: const TextStyle(
+                              color: Color(0xFFE6EDF3),
+
+                              letterSpacing: 0.4,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      time,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.0,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    IconButton(
+                                      tooltip: l10n.edit,
+                                      onPressed: () => _openEditDialog(row),
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 36,
+                                            height: 36,
+                                          ),
+                                      padding: EdgeInsets.zero,
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 20,
+                                        color: cyan,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: id.isEmpty
+                                          ? null
+                                          : () => _deleteWithUndo(row),
+                                      icon: Icon(
+                                        Icons.delete_outline,
+                                        color: ruby.withValues(alpha: 0.85),
+                                      ),
+                                      tooltip: l10n.delete,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 36,
+                                            height: 36,
+                                          ),
+                                      padding: EdgeInsets.zero,
+                                    ),
+                                  ],
+                                ),
+                                if (vitalsParts.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    vitalsParts.join('  ·  '),
+                                    style: const TextStyle(
+                                      color: Color(0xFF8A9BAD),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                                if (feelLine.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    feelLine,
+                                    style: const TextStyle(
+                                      color: Color(0xFFE6EDF3),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                ],
+                                if (moodSleep.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    moodSleep.join('  ·  '),
+                                    style: const TextStyle(
+                                      color: Color(0xFF8A9BAD),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                                if (notes.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    notes,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+
+                      if (id.isEmpty) return tile;
+
+                      return Dismissible(
+                        key: ValueKey('check_in_log:$id'),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (_) async {
+                          // Always allow swipe; actual delete is delayed with UNDO.
+                          return true;
+                        },
+                        onDismissed: (_) {
+                          _deleteWithUndo(row);
+                        },
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: ruby.withValues(alpha: 0.15),
+                            border: Border.all(
+                              color: ruby.withValues(alpha: 0.5),
+                              width: 1,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.delete_outline,
+                            color: Color(0xFFE91E63),
+                          ),
+                        ),
+                        child: tile,
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -747,8 +757,7 @@ class _CheckInDialog extends StatefulWidget {
   });
 
   @override
-  State<_CheckInDialog> createState() =>
-      _CheckInDialogState();
+  State<_CheckInDialog> createState() => _CheckInDialogState();
 }
 
 class _CheckInDialogState extends State<_CheckInDialog> {
@@ -819,7 +828,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
       if (d.feelType.trim().isNotEmpty) {
         _selectedFeelType = d.feelType.trim();
       }
-      final hasMeasurements = d.bodyTemp != null ||
+      final hasMeasurements =
+          d.bodyTemp != null ||
           d.heartRate != null ||
           d.bpSystolic != null ||
           d.bpDiastolic != null ||
@@ -836,8 +846,10 @@ class _CheckInDialogState extends State<_CheckInDialog> {
       _feelLoadError = null;
     });
     try {
-      final data =
-          await _client.from('symptom_dictionary').select('name').order('name');
+      final data = await _client
+          .from('symptom_dictionary')
+          .select('name')
+          .order('name');
       final rows = (data as List).cast<Map<String, dynamic>>();
       final names = symptomNames(
         rows.map((r) => (r['name'] ?? '').toString()),
@@ -862,8 +874,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
 
   Future<void> _addNewFeelFlow() async {
     final loc = AppLocalizations.of(context)!;
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final ctrl = TextEditingController();
     final name = await showDialog<String?>(
       context: context,
@@ -872,18 +884,27 @@ class _CheckInDialogState extends State<_CheckInDialog> {
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         title: Text(
           loc.addFeelTagTitle,
-          style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+          style: const TextStyle(
+            color: Color(0xFFE6EDF3),
+            fontFamily: 'monospace',
+          ),
         ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+          style: const TextStyle(
+            color: Color(0xFFE6EDF3),
+            fontFamily: 'monospace',
+          ),
           decoration: InputDecoration(
             labelText: loc.feelTagNameLabel,
-            labelStyle: const TextStyle(color: cyan, fontFamily: 'monospace'),
+            labelStyle: const TextStyle(
+              color: Color(0xFFE6EDF3),
+              fontFamily: 'monospace',
+            ),
             enabledBorder: const OutlineInputBorder(
               borderRadius: BorderRadius.zero,
-              borderSide: BorderSide(color: cyan, width: 1),
+              borderSide: BorderSide(color: Color(0xFF314453), width: 1),
             ),
             focusedBorder: const OutlineInputBorder(
               borderRadius: BorderRadius.zero,
@@ -933,7 +954,10 @@ class _CheckInDialogState extends State<_CheckInDialog> {
   (int? sys, int? dia) _parseBp(String raw) {
     final t = raw.trim();
     if (t.isEmpty) return (null, null);
-    final parts = t.split(RegExp(r'[/\\\s]+')).where((x) => x.isNotEmpty).toList();
+    final parts = t
+        .split(RegExp(r'[/\\\s]+'))
+        .where((x) => x.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return (null, null);
     if (parts.length == 1) return (_tryInt(parts[0]), null);
     return (_tryInt(parts[0]), _tryInt(parts[1]));
@@ -1015,13 +1039,16 @@ class _CheckInDialogState extends State<_CheckInDialog> {
   }
 
   InputDecoration _dec(String label) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: cyan, fontFamily: 'monospace'),
+      labelStyle: const TextStyle(
+        color: Color(0xFFE6EDF3),
+        fontFamily: 'monospace',
+      ),
       enabledBorder: const OutlineInputBorder(
         borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: cyan, width: 1),
+        borderSide: BorderSide(color: Color(0xFF314453), width: 1),
       ),
       focusedBorder: const OutlineInputBorder(
         borderRadius: BorderRadius.zero,
@@ -1036,15 +1063,14 @@ class _CheckInDialogState extends State<_CheckInDialog> {
     required int? selected,
     required ValueChanged<int> onPick,
   }) {
-    const cyan = Color(0xFF00F3FF);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
           style: TextStyle(
-            color: cyan.withValues(alpha: 0.9),
-            fontFamily: 'monospace',
+            color: Color(0xFFE6EDF3).withValues(alpha: 0.9),
+
             fontWeight: FontWeight.w800,
             letterSpacing: 1.0,
             fontSize: 12,
@@ -1060,7 +1086,7 @@ class _CheckInDialogState extends State<_CheckInDialog> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Material(
-                  color: on ? const Color(0x2200F3FF) : Colors.transparent,
+                  color: on ? const Color(0xFF243340) : Colors.transparent,
                   child: InkWell(
                     onTap: () => setState(() => onPick(idx)),
                     child: Padding(
@@ -1083,8 +1109,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final loc = AppLocalizations.of(context)!;
 
     final timeLabel =
@@ -1095,7 +1121,10 @@ class _CheckInDialogState extends State<_CheckInDialog> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       title: Text(
         loc.checkInDialogTitle,
-        style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+        style: const TextStyle(
+          color: Color(0xFFE6EDF3),
+          fontFamily: 'monospace',
+        ),
       ),
       content: SizedBox(
         width: 520,
@@ -1107,7 +1136,7 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                 onPressed: _pickTime,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: cyan,
-                  side: const BorderSide(color: cyan, width: 1),
+                  side: const BorderSide(color: Color(0xFF314453), width: 1),
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.zero,
                   ),
@@ -1116,7 +1145,6 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                 label: Text(
                   loc.timeAt(timeLabel),
                   style: const TextStyle(
-                    fontFamily: 'monospace',
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.0,
                   ),
@@ -1142,8 +1170,13 @@ class _CheckInDialogState extends State<_CheckInDialog> {
               const SizedBox(height: 14),
               TextField(
                 controller: _sleepHoursCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                style: const TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
                 onChanged: (_) {
                   if (_sleepInvalid) setState(() => _sleepInvalid = false);
                 },
@@ -1161,8 +1194,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                 title: Text(
                   loc.advancedMeasurementsTitle,
                   style: TextStyle(
-                    color: cyan.withValues(alpha: 0.95),
-                    fontFamily: 'monospace',
+                    color: Color(0xFFE6EDF3).withValues(alpha: 0.95),
+
                     fontWeight: FontWeight.w800,
                     fontSize: 12,
                     letterSpacing: 1.0,
@@ -1171,30 +1204,43 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                 children: [
                   TextField(
                     controller: _tempCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: const TextStyle(
+                      color: Color(0xFFE6EDF3),
+                      fontFamily: 'monospace',
+                    ),
                     decoration: _dec(loc.bodyTempLabel),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _pulseCtrl,
                     keyboardType: TextInputType.number,
-                    style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                    style: const TextStyle(
+                      color: Color(0xFFE6EDF3),
+                      fontFamily: 'monospace',
+                    ),
                     decoration: _dec(loc.pulseLabel),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _bpCtrl,
                     keyboardType: TextInputType.text,
-                    style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                    style: const TextStyle(
+                      color: Color(0xFFE6EDF3),
+                      fontFamily: 'monospace',
+                    ),
                     decoration: _dec(loc.bpLabel),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _spo2Ctrl,
                     keyboardType: TextInputType.number,
-                    style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                    style: const TextStyle(
+                      color: Color(0xFFE6EDF3),
+                      fontFamily: 'monospace',
+                    ),
                     decoration: _dec(loc.spo2Label),
                   ),
                   const SizedBox(height: 8),
@@ -1205,8 +1251,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                 title: Text(
                   loc.moreOptionsTitle,
                   style: TextStyle(
-                    color: cyan.withValues(alpha: 0.95),
-                    fontFamily: 'monospace',
+                    color: Color(0xFFE6EDF3).withValues(alpha: 0.95),
+
                     fontWeight: FontWeight.w800,
                     fontSize: 12,
                     letterSpacing: 1.0,
@@ -1235,8 +1281,7 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                                       child: Text(
                                         t,
                                         style: const TextStyle(
-                                          color: cyan,
-                                          fontFamily: 'monospace',
+                                          color: Color(0xFFE6EDF3),
                                         ),
                                       ),
                                     ),
@@ -1247,7 +1292,7 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                                       loc.addFeelTagListItem,
                                       style: const TextStyle(
                                         color: Color(0xFF88CCFF),
-                                        fontFamily: 'monospace',
+
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),
@@ -1270,8 +1315,7 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                       const SizedBox(width: 10),
                       IconButton(
                         tooltip: loc.addFeelTagTooltip,
-                        onPressed:
-                            _loadingFeelTypes ? null : _addNewFeelFlow,
+                        onPressed: _loadingFeelTypes ? null : _addNewFeelFlow,
                         icon: const Icon(Icons.add, color: cyan),
                       ),
                     ],
@@ -1282,7 +1326,7 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                       loc.failedFeelList(_feelLoadError.toString()),
                       style: const TextStyle(
                         color: Colors.redAccent,
-                        fontFamily: 'monospace',
+
                         fontSize: 11,
                       ),
                     ),
@@ -1291,7 +1335,10 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                       onPressed: _loadFeelDictionary,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: cyan,
-                        side: const BorderSide(color: cyan, width: 1),
+                        side: const BorderSide(
+                          color: Color(0xFF314453),
+                          width: 1,
+                        ),
                         shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.zero,
                         ),
@@ -1308,8 +1355,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                       Text(
                         loc.intensityLabel,
                         style: const TextStyle(
-                          color: Color(0x8800F3FF),
-                          fontFamily: 'monospace',
+                          color: Color(0xFF8A9BAD),
+
                           letterSpacing: 0.6,
                         ),
                       ),
@@ -1317,8 +1364,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                       Text(
                         '${_intensity.round()}/10',
                         style: const TextStyle(
-                          color: cyan,
-                          fontFamily: 'monospace',
+                          color: Color(0xFFE6EDF3),
+
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.0,
                         ),
@@ -1332,13 +1379,16 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                     divisions: 9,
                     label: _intensity.round().toString(),
                     activeColor: cyan,
-                    inactiveColor: const Color(0x3300F3FF),
+                    inactiveColor: const Color(0xFF314453),
                     onChanged: (v) => setState(() => _intensity = v),
                   ),
                   TextField(
                     controller: _notesCtrl,
                     maxLines: 3,
-                    style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                    style: const TextStyle(
+                      color: Color(0xFFE6EDF3),
+                      fontFamily: 'monospace',
+                    ),
                     decoration: _dec(loc.notes),
                   ),
                   const SizedBox(height: 8),
@@ -1353,12 +1403,114 @@ class _CheckInDialogState extends State<_CheckInDialog> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(null),
           child: Text(loc.cancel),
         ),
-        TextButton(
-          onPressed: _saving ? null : _save,
-          child: Text(loc.save),
-        ),
+        TextButton(onPressed: _saving ? null : _save, child: Text(loc.save)),
       ],
     );
   }
 }
 
+class _TelemetrySummary extends StatelessWidget {
+  const _TelemetrySummary({required this.row});
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final isBg = Localizations.localeOf(context).languageCode == 'bg';
+    String tr(String en, String bg) => isBg ? bg : en;
+    String value(String key, String unit) {
+      final raw = row[key];
+      if (raw is! num) return '—';
+      return '${raw.toStringAsFixed(raw == raw.roundToDouble() ? 0 : 1)}$unit';
+    }
+
+    final bp = row['bp_systolic'] == null && row['bp_diastolic'] == null
+        ? '—'
+        : '${row['bp_systolic'] ?? '—'}/${row['bp_diastolic'] ?? '—'}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Latest check-in', 'Последен здравен запис'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CyberMetric(
+                  label: tr('Heart rate', 'Пулс'),
+                  value: value('heart_rate', ' bpm'),
+                  icon: Icons.favorite_border,
+                  color: AppColors.red,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CyberMetric(
+                  label: tr('Blood pressure', 'Кръвно'),
+                  value: bp,
+                  icon: Icons.monitor_heart_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CyberMetric(
+                  label: tr('Temperature', 'Температура'),
+                  value: value('body_temp', ' °C'),
+                  icon: Icons.thermostat,
+                  color: AppColors.amber,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CyberMetric(
+                  label: tr('Oxygen', 'Кислород'),
+                  value: value('spo2', '%'),
+                  icon: Icons.air,
+                  color: AppColors.cyan,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CyberMetric(
+                  label: tr('Sleep', 'Сън'),
+                  value: value('sleep_hours', ' h'),
+                  icon: Icons.bedtime_outlined,
+                  color: AppColors.violet,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CyberMetric(
+                  label: tr('Mood', 'Настроение'),
+                  value: value('mood', '/4'),
+                  icon: Icons.sentiment_satisfied_alt,
+                  color: AppColors.green,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            tr('History', 'История'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ],
+      ),
+    );
+  }
+}
