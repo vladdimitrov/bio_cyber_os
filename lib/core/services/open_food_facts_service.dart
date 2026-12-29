@@ -13,7 +13,7 @@ class OpenFoodFactsService {
     if (code.isEmpty) return null;
 
     final uri = Uri.parse(
-      'https://world.openfoodfacts.org/api/v2/product/$code.json',
+      'https://world.openfoodfacts.org/api/v2/product/${Uri.encodeComponent(code)}.json',
     );
 
     final res = await http.get(uri).timeout(const Duration(seconds: 12));

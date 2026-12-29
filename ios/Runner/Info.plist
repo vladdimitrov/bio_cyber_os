@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan product codes and photograph meals.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Read product codes and meals from your photos.</string>
 </dict>
 </plist>

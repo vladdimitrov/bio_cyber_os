@@ -23,6 +23,22 @@ flutter test
 `supabase/checks/rls_check.sql` показва дали таблиците са защитени с Row Level
 Security. Пуска се в Supabase → SQL Editor и само чете.
 
+## Разпознаване на храна по снимка
+
+Снимката минава през функцията `supabase/functions/analyze-meal` към Claude API.
+Ключът стои само в Supabase, никога в приложението. Включва се еднократно:
+
+1. Supabase → SQL Editor: пуснете
+   `supabase/migrations/20261229120000_ai_photo_quota.sql` (лимит 30 снимки на
+   ден за потребител; числото е `daily_limit` във файла).
+2. Claude Console: създайте API ключ и задайте месечен лимит на разходите.
+3. Supabase → Edge Functions → Secrets: добавете `ANTHROPIC_API_KEY`.
+4. Supabase → Edge Functions: създайте функция с име `analyze-meal` и поставете
+   съдържанието на `supabase/functions/analyze-meal/index.ts`.
+
+Без тези стъпки приложението казва, че разпознаването не е включено; всичко
+останало работи.
+
 ## Release версия за Android
 
 1. Създайте ключ (еднократно) и го пазете с резервно копие извън проекта:

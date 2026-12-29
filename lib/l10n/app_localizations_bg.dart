@@ -868,4 +868,161 @@ class AppLocalizationsBg extends AppLocalizations {
   String failedFeelList(String details) {
     return 'Неуспешно зареждане на етикети: $details';
   }
+
+  @override
+  String get scanTitle => 'СКАНИРАНЕ НА КОД';
+
+  @override
+  String get scanHint =>
+      'Насочете камерата към баркод или QR код, или изберете негова снимка.';
+
+  @override
+  String get scanTorch => 'Светкавица';
+
+  @override
+  String get scanFlipCamera => 'Смяна на камерата';
+
+  @override
+  String get scanFromPhoto => 'Прочети код от снимка';
+
+  @override
+  String get scanFetching => 'Търся продукта…';
+
+  @override
+  String get scanNoCodeInPhoto => 'В снимката не е открит продуктов код.';
+
+  @override
+  String get scanNoProductNumber =>
+      'Този код не съдържа продуктов номер. Опитайте с баркода на опаковката.';
+
+  @override
+  String get scanCameraError => 'Грешка с камерата. Опитайте отново.';
+
+  @override
+  String get scanLookupFailed =>
+      'Продуктът не можа да бъде проверен. Проверете връзката.';
+
+  @override
+  String get scanProductNotFound =>
+      'Продуктът не е намерен. Въведете го ръчно.';
+
+  @override
+  String get photoFromCamera => 'СНИМАЙ';
+
+  @override
+  String get photoFromGallery => 'ГАЛЕРИЯ';
+
+  @override
+  String get photoPrivacyNote =>
+      'Снимката се изпраща до Anthropic за разпознаване. Приложението не я пази.';
+
+  @override
+  String get mealPhotoButton => 'РАЗПОЗНАЙ ПО СНИМКА';
+
+  @override
+  String get mealPhotoTitle => 'ХРАНА ПО СНИМКА';
+
+  @override
+  String get mealPhotoHint =>
+      'Снимайте ястието отгоре. За по-точен грамаж сложете ръката си или линийка до храната.';
+
+  @override
+  String get mealPhotoWorking => 'Анализирам снимката…';
+
+  @override
+  String get mealPhotoNoFood =>
+      'Не е разпозната храна. Опитайте с по-близка и по-светла снимка.';
+
+  @override
+  String get mealPhotoScaleRuler =>
+      'Грамажът е преценен по линийката. Проверете го преди запис.';
+
+  @override
+  String get mealPhotoScaleHand =>
+      'Грамажът е преценен по ръката. Проверете го преди запис.';
+
+  @override
+  String get mealPhotoScaleTableware =>
+      'Грамажът е преценен по съдовете. Проверете го преди запис.';
+
+  @override
+  String get mealPhotoScaleNone =>
+      'В снимката няма ориентир за мащаб, затова грамажът е груб. Проверете го преди запис.';
+
+  @override
+  String mealPhotoItemDetails(String kcal, String min, String max) {
+    return '$kcal kcal · преценка $min–$max g';
+  }
+
+  @override
+  String mealPhotoTotal(String kcal) {
+    return 'ОБЩО: $kcal kcal';
+  }
+
+  @override
+  String get mealPhotoLogEaten => 'ЗАПИШИ КАТО ИЗЯДЕНО';
+
+  @override
+  String get mealPhotoLogPlan => 'ДОБАВИ В ПЛАНА';
+
+  @override
+  String get mealPhotoErrNotConfigured =>
+      'Разпознаването по снимка още не е включено за приложението.';
+
+  @override
+  String get mealPhotoErrDailyLimit =>
+      'Достигнахте дневния лимит за снимки. Опитайте утре.';
+
+  @override
+  String get mealPhotoErrSignIn =>
+      'Влезте отново, за да ползвате разпознаването.';
+
+  @override
+  String get mealPhotoErrNoRuler =>
+      'Ръката или скалата на линийката не се четат. Поставете ръката легнала до линийката, без да закривате цифрите.';
+
+  @override
+  String get mealPhotoErrBusy =>
+      'Разпознаването е заето в момента. Опитайте след минута.';
+
+  @override
+  String get mealPhotoErrFailed =>
+      'Снимката не можа да бъде анализирана. Проверете връзката и опитайте отново.';
+
+  @override
+  String get handCalibrateOptional => 'НАСТРОЙ МАЩАБ ПО РЪКАТА (ПО ЖЕЛАНИЕ)';
+
+  @override
+  String get handCalibrated => 'МАЩАБЪТ ПО РЪКАТА Е НАСТРОЕН';
+
+  @override
+  String get handTitle => 'МАЩАБ ПО РЪКАТА';
+
+  @override
+  String get handHint =>
+      'Поставете ръката си легнала до линийка в сантиметри и снимайте отгоре, с цялата ръка в кадъра. Прави се веднъж. След това ръката ви до ястието показва колко голяма е храната.';
+
+  @override
+  String get handCheckValues =>
+      'Проверете размерите и ги поправете при нужда. Празните полета не се ползват.';
+
+  @override
+  String get handMiddleLength => 'Среден пръст, дължина';
+
+  @override
+  String get handIndexLength => 'Показалец, дължина';
+
+  @override
+  String get handIndexWidth => 'Показалец, ширина при средната става';
+
+  @override
+  String get handThumbNail => 'Нокът на палеца, ширина';
+
+  @override
+  String get handKnuckles => 'Ширина при кокалчетата, без палеца';
+
+  @override
+  String handValueOutOfRange(String field, String min, String max) {
+    return '$field: въведете от $min до $max cm или оставете празно.';
+  }
 }
