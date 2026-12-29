@@ -111,6 +111,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealExtraUnsorted => 'EXTRA';
 
   @override
+  String get timeBlockLabel => 'Block';
+
+  @override
   String get blockMorning => 'MORNING';
 
   @override

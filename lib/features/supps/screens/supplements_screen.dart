@@ -1314,19 +1314,12 @@ class _LogIntakeDialogState extends State<_LogIntakeDialog> {
                 ),
                 showSelectedIcon: false,
               ),
-              Text(
-                'DEBUG: CURRENT TAB IS $_selectedTab',
-                style: const TextStyle(
-                  color: Colors.red,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
               const SizedBox(height: 10),
               Row(
                 children: [
-                  const Text(
-                    'Block',
-                    style: TextStyle(
+                  Text(
+                    loc.timeBlockLabel,
+                    style: const TextStyle(
                       color: cyan,
                       fontFamily: 'monospace',
                       fontWeight: FontWeight.w800,

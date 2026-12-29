@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
 import 'package:bio_cyber_os/l10n/context_l10n.dart';
+import 'package:bio_cyber_os/l10n/meal_labels.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/notifications/notification_service.dart';
@@ -1569,11 +1570,16 @@ class _EditPickDialogState extends State<_EditPickDialog> {
                   child: DropdownButtonFormField<String>(
                     initialValue: _block,
                     items: _blocks
-                        .map((b) => DropdownMenuItem(value: b, child: Text(b)))
+                        .map(
+                          (b) => DropdownMenuItem(
+                            value: b,
+                            child: Text(localizedTimeBlock(loc, b)),
+                          ),
+                        )
                         .toList(growable: false),
                     onChanged: (v) => setState(() => _block = v ?? _block),
                     decoration: InputDecoration(
-                      labelText: 'Block',
+                      labelText: loc.timeBlockLabel,
                       labelStyle: TextStyle(
                         color: accent,
                         fontFamily: 'monospace',
@@ -2575,11 +2581,16 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                   child: DropdownButtonFormField<String>(
                     initialValue: _block,
                     items: _blocks
-                        .map((b) => DropdownMenuItem(value: b, child: Text(b)))
+                        .map(
+                          (b) => DropdownMenuItem(
+                            value: b,
+                            child: Text(localizedTimeBlock(loc, b)),
+                          ),
+                        )
                         .toList(growable: false),
                     onChanged: (v) => setState(() => _block = v ?? _block),
                     decoration: InputDecoration(
-                      labelText: 'Block',
+                      labelText: loc.timeBlockLabel,
                       labelStyle: TextStyle(
                         color: accent,
                         fontFamily: 'monospace',

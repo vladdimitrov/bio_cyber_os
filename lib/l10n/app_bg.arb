@@ -34,6 +34,7 @@
   "mealDinner": "ВЕЧЕРЯ",
   "mealExtraSnack": "ДОПЪЛНИТЕЛНО / ЗАКУСКА",
   "mealExtraUnsorted": "ДОПЪЛНИТЕЛНО",
+  "timeBlockLabel": "Блок",
   "blockMorning": "СУТРИН",
   "blockAfternoon": "СЛЕДОБЕД",
   "blockEvening": "ВЕЧЕР",

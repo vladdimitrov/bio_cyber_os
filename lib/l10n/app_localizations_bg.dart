@@ -111,6 +111,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get mealExtraUnsorted => 'ДОПЪЛНИТЕЛНО';
 
   @override
+  String get timeBlockLabel => 'Блок';
+
+  @override
   String get blockMorning => 'СУТРИН';
 
   @override

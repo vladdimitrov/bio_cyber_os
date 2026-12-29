@@ -302,6 +302,12 @@ abstract class AppLocalizations {
   /// **'EXTRA'**
   String get mealExtraUnsorted;
 
+  /// No description provided for @timeBlockLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get timeBlockLabel;
+
   /// No description provided for @blockMorning.
   ///
   /// In en, this message translates to:

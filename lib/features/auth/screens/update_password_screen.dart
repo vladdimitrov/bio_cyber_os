@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../app_shell.dart';
 import '../../../core/security/auth_credentials_vault.dart';
-import 'auth_screen.dart';
 
 class UpdatePasswordScreen extends StatefulWidget {
   const UpdatePasswordScreen({super.key});
@@ -14,6 +14,9 @@ class UpdatePasswordScreen extends StatefulWidget {
 class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  bool _showPassword = false;
+  final String _accountEmail =
+      Supabase.instance.client.auth.currentUser?.email ?? '';
   bool _busy = false;
 
   @override
@@ -60,18 +63,23 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
       await Supabase.instance.client.auth.updateUser(
         UserAttributes(password: p),
       );
-      // The stored password is now stale; the next manual login saves the new one.
+      // Replace the password stored for biometric sign-in, which is now stale.
       try {
-        await AuthCredentialsVault.clear();
+        if (_accountEmail.isEmpty) {
+          await AuthCredentialsVault.clear();
+        } else {
+          await AuthCredentialsVault.saveIfEnabled(_accountEmail, p);
+        }
       } catch (e) {
-        debugPrint('Clearing stored credentials failed: $e');
+        debugPrint('Updating stored credentials failed: $e');
       }
       if (!mounted) return;
-      _showSnack('Password updated. Please log in.', color: Colors.green);
+      _showSnack('Password updated.', color: Colors.green);
       await Future<void>.delayed(const Duration(milliseconds: 400));
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const AuthScreen()),
+        // The emailed link already signed the user in.
+        MaterialPageRoute(builder: (_) => AppShell(key: AppShell.shellKey)),
         (route) => false,
       );
     } on AuthException catch (e) {
@@ -104,19 +112,42 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_accountEmail.isNotEmpty) ...[
+                      Text(
+                        'Account: $_accountEmail',
+                        style: const TextStyle(
+                          color: cyan,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     TextField(
                       controller: _password,
-                      obscureText: true,
+                      obscureText: !_showPassword,
+                      autocorrect: false,
+                      enableSuggestions: false,
                       style:
                           const TextStyle(color: cyan, fontFamily: 'monospace'),
-                      decoration:
-                          const InputDecoration(labelText: 'New Password'),
+                      decoration: InputDecoration(
+                        labelText: 'New Password',
+                        suffixIcon: IconButton(
+                          tooltip: _showPassword ? 'Hide password' : 'Show password',
+                          icon: Icon(
+                            _showPassword ? Icons.visibility_off : Icons.visibility,
+                          ),
+                          onPressed: () =>
+                              setState(() => _showPassword = !_showPassword),
+                        ),
+                      ),
                       textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _confirm,
-                      obscureText: true,
+                      obscureText: !_showPassword,
+                      autocorrect: false,
+                      enableSuggestions: false,
                       style:
                           const TextStyle(color: cyan, fontFamily: 'monospace'),
                       decoration:

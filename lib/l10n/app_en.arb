@@ -34,6 +34,7 @@
   "mealDinner": "DINNER",
   "mealExtraSnack": "EXTRA / SNACK",
   "mealExtraUnsorted": "EXTRA",
+  "timeBlockLabel": "Block",
   "blockMorning": "MORNING",
   "blockAfternoon": "AFTERNOON",
   "blockEvening": "EVENING",

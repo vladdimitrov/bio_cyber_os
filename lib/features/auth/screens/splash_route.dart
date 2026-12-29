@@ -7,7 +7,6 @@ import '../../../app_shell.dart';
 import '../../../core/settings/profile_settings.dart';
 import '../../../core/theme/app_colors.dart';
 import 'auth_screen.dart';
-import 'update_password_screen.dart';
 
 class SplashRoute extends StatefulWidget {
   const SplashRoute({super.key});
@@ -56,7 +55,10 @@ class _SplashRouteState extends State<SplashRoute> {
     _sub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (!mounted || _exitedSplash) return;
       if (_isPasswordRecovery(state)) {
-        unawaited(_exitOnce(const UpdatePasswordScreen()));
+        // The app root opens UpdatePasswordScreen; just stop routing elsewhere.
+        _exitedSplash = true;
+        _fallbackTimer?.cancel();
+        _fallbackTimer = null;
         return;
       }
 
@@ -99,7 +101,7 @@ class _SplashRouteState extends State<SplashRoute> {
           }
         }());
       }
-    });
+    }, onError: (Object e) => debugPrint('Splash auth stream error: $e'));
   }
 
   bool _isPasswordRecovery(AuthState state) {

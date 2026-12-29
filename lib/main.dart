@@ -18,6 +18,7 @@ import 'core/bootstrap/user_bootstrap.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/navigation/app_navigator.dart';
 import 'core/security/auth_credentials_vault.dart';
+import 'core/security/auth_link_error.dart';
 import 'core/security/supabase_secure_local_storage.dart';
 import 'core/settings/locale_settings.dart';
 import 'core/settings/measurement_settings.dart';
@@ -26,9 +27,16 @@ import 'core/settings/profile_settings.dart';
 import 'app_shell.dart';
 import 'features/auth/screens/splash_route.dart';
 import 'features/auth/screens/auth_screen.dart';
+import 'features/auth/screens/update_password_screen.dart';
 
 // Global navigator for deterministic flows (biometric vault).
 final GlobalKey<NavigatorState> navigatorKey = AppNavigator.key;
+
+/// Collects emailed-link results that arrive before the UI exists. The auth
+/// stream replays only its latest event, so a later one would hide them.
+StreamSubscription<AuthState>? _startupAuthSub;
+bool _startupRecovery = false;
+Object? _startupAuthError;
 
 Future<void> main() async {
   // Logs include user ids and profile data: keep them out of release builds.
@@ -121,6 +129,17 @@ Future<void> main() async {
       return;
     }
   }
+
+  _startupAuthSub = Supabase.instance.client.auth.onAuthStateChange.listen(
+    (state) {
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        _startupRecovery = true;
+      }
+    },
+    onError: (Object e) {
+      if (authLinkErrorMessage(e) != null) _startupAuthError = e;
+    },
+  );
 
   if (kDebugMode) {
     unawaited(
@@ -282,6 +301,7 @@ class BioCyberOSApp extends StatefulWidget {
 
 class _BioCyberOSAppState extends State<BioCyberOSApp> {
   StreamSubscription<AuthState>? _rootAuthSub;
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   /// When true, [MaterialApp.home] is [AppShell] so sign-in (e.g. biometrics) cannot
   /// leave the user stuck under a nested [AuthScreen] route.
@@ -293,7 +313,16 @@ class _BioCyberOSAppState extends State<BioCyberOSApp> {
     _rootShowsShell =
         Supabase.instance.client.auth.currentSession != null;
     _rootAuthSub =
-        Supabase.instance.client.auth.onAuthStateChange.listen(_onRootAuth);
+        Supabase.instance.client.auth.onAuthStateChange.listen(
+      _onRootAuth,
+      onError: _onRootAuthError,
+    );
+    unawaited(_startupAuthSub?.cancel());
+    if (_startupRecovery) {
+      _openUpdatePassword();
+    } else if (_startupAuthError case final error?) {
+      _onRootAuthError(error);
+    }
     LocaleSettings.locale.addListener(_onLocaleChanged);
   }
 
@@ -301,7 +330,7 @@ class _BioCyberOSAppState extends State<BioCyberOSApp> {
     final e = state.event;
     if (e == AuthChangeEvent.passwordRecovery ||
         e.toString().toLowerCase().contains('passwordrecovery')) {
-      if (mounted) setState(() => _rootShowsShell = false);
+      _openUpdatePassword();
       return;
     }
     if (e == AuthChangeEvent.signedOut) {
@@ -317,6 +346,37 @@ class _BioCyberOSAppState extends State<BioCyberOSApp> {
         setState(() => _rootShowsShell = state.session != null);
       }
     }
+  }
+
+  /// Navigates from the root rather than from a screen: the link can arrive while
+  /// any route is open. Waits a frame so the navigator exists on a cold start.
+  void _openUpdatePassword() {
+    unawaited(
+      WidgetsBinding.instance.endOfFrame.then((_) {
+        navigatorKey.currentState?.pushAndRemoveUntil<void>(
+          MaterialPageRoute<void>(builder: (_) => const UpdatePasswordScreen()),
+          (_) => false,
+        );
+      }),
+    );
+  }
+
+  void _onRootAuthError(Object error) {
+    debugPrint('Auth stream error: $error');
+    final message = authLinkErrorMessage(error);
+    if (message == null) return;
+    unawaited(
+      WidgetsBinding.instance.endOfFrame.then((_) {
+        _messengerKey.currentState?.clearSnackBars();
+        _messengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 10),
+          ),
+        );
+      }),
+    );
   }
 
   void _onLocaleChanged() {
@@ -336,6 +396,7 @@ class _BioCyberOSAppState extends State<BioCyberOSApp> {
       onGenerateTitle: (ctx) => AppLocalizations.of(ctx)!.appTitle,
       theme: AppTheme.darkTheme,
       navigatorKey: navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       locale: LocaleSettings.locale.value,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

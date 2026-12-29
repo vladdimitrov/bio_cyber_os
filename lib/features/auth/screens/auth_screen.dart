@@ -27,6 +27,7 @@ class _AuthScreenState extends State<AuthScreen>
   final _confirmPassword = TextEditingController();
   bool _isLogin = true;
   bool _busy = false;
+  bool _showPassword = false;
   /// Biometrics are switched on in settings.
   bool _biometricEnabled = false;
   /// Biometrics are on and credentials are stored, so quick sign-in works.
@@ -627,11 +628,22 @@ class _AuthScreenState extends State<AuthScreen>
                                         const SizedBox(height: 14),
                                         TextField(
                                           controller: _password,
-                                          obscureText: true,
+                                          obscureText: !_showPassword,
+                                          autocorrect: false,
+                                          enableSuggestions: false,
                                           style: _inputTextStyle,
                                           cursorColor: AppColors.cyberGold,
                                           decoration: _authFieldDecoration(
                                             'Password',
+                                          ).copyWith(
+                                            suffixIcon: IconButton(
+                                              tooltip: _showPassword ? 'Hide password' : 'Show password',
+                                              icon: Icon(
+                                                _showPassword ? Icons.visibility_off : Icons.visibility,
+                                              ),
+                                              onPressed: () =>
+                                                  setState(() => _showPassword = !_showPassword),
+                                            ),
                                           ),
                                           textInputAction: _isLogin
                                               ? TextInputAction.done
@@ -645,7 +657,9 @@ class _AuthScreenState extends State<AuthScreen>
                                           const SizedBox(height: 14),
                                           TextField(
                                             controller: _confirmPassword,
-                                            obscureText: true,
+                                            obscureText: !_showPassword,
+                                            autocorrect: false,
+                                            enableSuggestions: false,
                                             style: _inputTextStyle,
                                             cursorColor: AppColors.cyberGold,
                                             decoration: _authFieldDecoration(
