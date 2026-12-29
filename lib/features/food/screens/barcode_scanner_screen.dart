@@ -69,7 +69,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     try {
       await _scannerController.start();
     } catch (e) {
-      debugPrint('DEBUG: [SCANNER] Camera restart after BufferQueue failed: $e');
+      debugPrint(
+        'DEBUG: [SCANNER] Camera restart after BufferQueue failed: $e',
+      );
     }
     if (mounted) setState(() {});
   }
@@ -82,7 +84,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       facing: CameraFacing.back,
       detectionSpeed: DetectionSpeed.normal,
     );
-    BarcodeScannerSessionCoordinator.instance.registerActive(_scannerController);
+    BarcodeScannerSessionCoordinator.instance.registerActive(
+      _scannerController,
+    );
 
     _scanLineCtrl = AnimationController(
       vsync: this,
@@ -93,13 +97,18 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
   @override
   void dispose() {
     _scanLineCtrl.dispose();
-    BarcodeScannerSessionCoordinator.instance.disposeIfActive(_scannerController);
+    BarcodeScannerSessionCoordinator.instance.disposeIfActive(
+      _scannerController,
+    );
     super.dispose();
   }
 
   /// Handles whatever codes the camera or a photo contained. [ifNone] is shown
   /// when there was no code at all.
-  Future<void> _handleRawCodes(BarcodeCapture? capture, {String? ifNone}) async {
+  Future<void> _handleRawCodes(
+    BarcodeCapture? capture, {
+    String? ifNone,
+  }) async {
     final raws = capture?.barcodes.map((b) => b.rawValue).toList() ?? const [];
     final code = firstProductCode(raws);
     if (code != null) return _handleCode(code);
@@ -199,12 +208,13 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
         context: context,
         barrierDismissible: false,
         builder: (ctx) {
-          const bg = Color(0xFF050510);
-          const cyan = Color(0xFF00F3FF);
+          const bg = Color(0xFF070B12);
           const gold = AppColors.cyberGold;
           return AlertDialog(
             backgroundColor: bg,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.zero,
+            ),
             title: Text(
               'ADD TO LIBRARY?',
               style: TextStyle(color: gold, fontFamily: 'monospace'),
@@ -214,8 +224,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                   ? 'A product was found for this barcode. Add it to your library?'
                   : 'Found: $name\n\nAdd to your library?',
               style: const TextStyle(
-                color: cyan,
-                fontFamily: 'monospace',
+                color: Color(0xFFE6EDF3),
+
                 fontSize: 13,
                 height: 1.35,
               ),
@@ -225,21 +235,14 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                 onPressed: () => Navigator.of(ctx).pop(false),
                 child: const Text(
                   'CANCEL',
-                  style: TextStyle(
-                    color: Color(0xFF88CCFF),
-                    fontFamily: 'monospace',
-                  ),
+                  style: TextStyle(color: Color(0xFF88CCFF)),
                 ),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
                 child: const Text(
                   'ADD',
-                  style: TextStyle(
-                    color: gold,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: TextStyle(color: gold, fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -262,10 +265,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       }
 
       if (!mounted) return;
-      Navigator.of(context).pop(<String, dynamic>{
-        'barcode': code,
-        ...data,
-      });
+      Navigator.of(context).pop(<String, dynamic>{'barcode': code, ...data});
     } catch (e) {
       if (_isBufferQueueIssue(e)) {
         debugPrint(
@@ -315,8 +315,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     const gold = AppColors.cyberGold;
     const ruby = Color(0xFFE91E63);
 
@@ -325,7 +325,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       appBar: AppBar(
         title: Text(
           context.l10n.scanTitle,
-          style: const TextStyle(fontFamily: 'monospace', letterSpacing: 1.1),
+          style: const TextStyle(letterSpacing: 1.1),
         ),
         actions: [
           IconButton(
@@ -366,7 +366,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                   border: Border.all(color: cyan, width: 2),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x3300F3FF),
+                      color: Color(0xFF314453),
                       blurRadius: 18,
                       spreadRadius: 2,
                     ),
@@ -381,14 +381,16 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                         Positioned(
                           left: 0,
                           right: 0,
-                          top: (t * 0.92) * (MediaQuery.of(context).size.width * 0.7),
+                          top:
+                              (t * 0.92) *
+                              (MediaQuery.of(context).size.width * 0.7),
                           child: Container(
                             height: 2,
                             decoration: const BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [
                                   Color(0x0000F3FF),
-                                  Color(0xFF00F3FF),
+                                  Color(0xFF00E5E8),
                                   Color(0x00FFD700),
                                 ],
                               ),
@@ -416,7 +418,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
               padding: const EdgeInsets.all(14),
               decoration: const BoxDecoration(
                 color: Color(0xAA050510),
-                border: Border(top: BorderSide(color: cyan, width: 2)),
+                border: Border(
+                  top: BorderSide(color: Color(0xFF314453), width: 1),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,7 +436,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                       _status ?? context.l10n.scanHint,
                       style: TextStyle(
                         color: _status != null && _statusIsError ? ruby : cyan,
-                        fontFamily: 'monospace',
+
                         fontSize: 12,
                         height: 1.35,
                       ),
@@ -447,9 +451,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(color: Color(0x66050510)),
-                  child: Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  child: Center(child: CircularProgressIndicator()),
                 ),
               ),
             ),

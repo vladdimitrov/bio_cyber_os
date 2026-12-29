@@ -12,6 +12,9 @@ import 'package:bio_cyber_os/l10n/context_l10n.dart';
 import 'package:bio_cyber_os/l10n/meal_labels.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/cyber_panel.dart';
+import '../../../core/widgets/cyber_date_strip.dart';
+import '../../../core/widgets/cyber_progress.dart';
 import '../../../core/macro_display.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../../core/notifications/vitality_notification_copy.dart';
@@ -90,7 +93,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
   Timer? _refreshTimer;
 
   /// When false, macro bars are hidden (same eye semantics as meal blocks).
-  bool _nutritionProgressExpanded = false;
+  bool _nutritionProgressExpanded = true;
 
   @override
   void initState() {
@@ -595,7 +598,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
   // grams prompt moved into _FoodLogSheet to keep dialog lifecycle isolated.
 
   Future<void> _deleteLog(String id, {bool removedWasPlanned = false}) async {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     setState(() {
       _dailyRecords = _dailyRecords
           .where((r) => r.id != id)
@@ -657,7 +660,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF050510),
+      backgroundColor: const Color(0xFF070B12),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       builder: (_) => SizedBox(
         height: MediaQuery.of(context).size.height * 0.95,
@@ -689,7 +692,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF050510),
+      backgroundColor: const Color(0xFF070B12),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       builder: (_) => SizedBox(
         height: MediaQuery.of(context).size.height * 0.95,
@@ -898,7 +901,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
         children: [
           Icon(
             record.recipeId.isNotEmpty ? Icons.outdoor_grill : Icons.egg,
-            color: const Color(0xFF00F3FF),
+            color: const Color(0xFF00E5E8),
             size: 18,
           ),
           const SizedBox(width: 8),
@@ -926,7 +929,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
                           l10n.missed,
                           style: const TextStyle(
                             color: Colors.red,
-                            fontFamily: 'monospace',
+
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.8,
                             fontSize: 12,
@@ -943,7 +946,6 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
                     style: const TextStyle(
                       fontSize: 11,
                       color: Color(0xFF757575),
-                      fontFamily: 'monospace',
                     ),
                   ),
               ],
@@ -953,10 +955,10 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
             ElevatedButton(
               onPressed: () async => _takePlanned(record),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF050510),
-                foregroundColor: const Color(0xFF00F3FF),
+                backgroundColor: const Color(0xFF070B12),
+                foregroundColor: const Color(0xFF00E5E8),
                 elevation: 0,
-                side: const BorderSide(color: Color(0xFF00F3FF), width: 1),
+                side: const BorderSide(color: Color(0xFF00E5E8), width: 1),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 8,
@@ -971,7 +973,6 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  fontFamily: 'monospace',
                 ),
               ),
             ),
@@ -992,7 +993,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
               onPressed: () async =>
                   _deleteLog(record.id, removedWasPlanned: true),
               icon: const Icon(Icons.delete_outline, size: 22),
-              color: const Color(0xFF00F3FF),
+              color: const Color(0xFF00E5E8),
               tooltip: l10n.delete,
               style: IconButton.styleFrom(
                 minimumSize: const Size(48, 48),
@@ -1017,7 +1018,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
               onPressed: () async =>
                   _deleteLog(record.id, removedWasPlanned: false),
               icon: const Icon(Icons.delete_outline, size: 22),
-              color: const Color(0xFF00F3FF),
+              color: const Color(0xFF00E5E8),
               tooltip: l10n.delete,
               style: IconButton.styleFrom(
                 minimumSize: const Size(48, 48),
@@ -1042,7 +1043,11 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
 
   Future<void> _shiftDay(int deltaDays) async {
     setState(() {
-      _selectedDay = _selectedDay.add(Duration(days: deltaDays));
+      _selectedDay = DateTime(
+        _selectedDay.year,
+        _selectedDay.month,
+        _selectedDay.day + deltaDays,
+      );
     });
     await _fetchAndApplyDailyLogs();
     _subscribeIfToday();
@@ -1101,8 +1106,8 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final l10n = AppLocalizations.of(context)!;
 
     final grouped = _groupedByMeal();
@@ -1154,7 +1159,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
                 padding: const EdgeInsets.all(16),
                 child: SelectableText(
                   _error!,
-                  style: const TextStyle(color: cyan),
+                  style: const TextStyle(color: Color(0xFFE6EDF3)),
                 ),
               )
             : LayoutBuilder(
@@ -1167,269 +1172,329 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
                         minHeight: constraints.maxHeight,
                       ),
                       child: Column(
-                  children: [
-                    Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: cyan, width: 2)),
-                    ),
-                    child: DefaultTextStyle(
-                      style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
-                        letterSpacing: 0.6,
-                        fontSize: 13,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              IconButton(
-                                onPressed: () => _shiftDay(-1),
-                                icon: const Icon(Icons.chevron_left),
-                                color: cyan,
-                                tooltip: l10n.prevDay,
-                              ),
-                              Expanded(
-                                child: Center(
-                                  child: TextButton(
-                                    onPressed: _pickDate,
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: cyan,
-                                      shape: const RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.zero,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      _dayLabel(_selectedDay),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.2,
-                                        fontFamily: 'monospace',
-                                      ),
-                                    ),
-                                  ),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: const BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: Color(0xFF314453),
+                                  width: 1,
                                 ),
                               ),
-                              IconButton(
-                                onPressed: () => _shiftDay(1),
-                                icon: const Icon(Icons.chevron_right),
-                                color: cyan,
-                                tooltip: l10n.nextDay,
+                            ),
+                            child: DefaultTextStyle(
+                              style: const TextStyle(
+                                color: Color(0xFFE6EDF3),
+
+                                letterSpacing: 0.6,
+                                fontSize: 13,
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  l10n.nutritionDailyProgress,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.0,
-                                    height: 1.35,
-                                    color: cyan.withValues(alpha: 0.9),
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: () => setState(() {
-                                  _nutritionProgressExpanded =
-                                      !_nutritionProgressExpanded;
-                                }),
-                                visualDensity: VisualDensity.compact,
-                                style: IconButton.styleFrom(
-                                  minimumSize: const Size(40, 40),
-                                  padding: const EdgeInsets.all(6),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                constraints: const BoxConstraints(
-                                  minWidth: 40,
-                                  minHeight: 40,
-                                  maxWidth: 44,
-                                  maxHeight: 44,
-                                ),
-                                iconSize: 22,
-                                icon: Icon(
-                                  _nutritionProgressExpanded
-                                      ? Icons.visibility_off
-                                      : Icons.visibility,
-                                  size: 22,
-                                  color: _nutritionProgressExpanded
-                                      ? AppColors.cyberGold
-                                          .withValues(alpha: 0.75)
-                                      : AppColors.cyberGold,
-                                ),
-                                tooltip: _nutritionProgressExpanded
-                                    ? 'Hide details'
-                                    : 'Show details',
-                              ),
-                            ],
-                          ),
-                          AnimatedSize(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            alignment: Alignment.topCenter,
-                            child: _nutritionProgressExpanded
-                                ? Column(
-                                    key: const ValueKey(
-                                      'nutrition_progress_expanded',
-                                    ),
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
                                     children: [
-                                      const SizedBox(height: 8),
-                                      _DualMacroBar(
-                                        label: l10n.nutritionProtein,
-                                        consumed: _todayProtein,
-                                        prognostic: _plannedProtein,
-                                        target: displayTargetProtein ??
-                                            effectiveTargetProtein,
-                                        unit: l10n.gramsSuffix,
-                                        decimals: 1,
+                                      IconButton(
+                                        onPressed: () => _shiftDay(-1),
+                                        icon: const Icon(Icons.chevron_left),
+                                        color: cyan,
+                                        tooltip: l10n.prevDay,
                                       ),
-                                      const SizedBox(height: 8),
-                                      _DualMacroBar(
-                                        label: l10n.nutritionCarbs,
-                                        consumed: _todayCarbs,
-                                        prognostic: _plannedCarbs,
-                                        target: displayTargetCarbs ??
-                                            effectiveTargetCarbs,
-                                        unit: l10n.gramsSuffix,
-                                        decimals: 1,
+                                      Expanded(
+                                        child: Center(
+                                          child: TextButton(
+                                            onPressed: _pickDate,
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: cyan,
+                                              shape:
+                                                  const RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.zero,
+                                                  ),
+                                            ),
+                                            child: Text(
+                                              _dayLabel(_selectedDay),
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: 1.2,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      _DualMacroBar(
-                                        label: l10n.nutritionFats,
-                                        consumed: _todayFats,
-                                        prognostic: _plannedFats,
-                                        target: displayTargetFats ??
-                                            effectiveTargetFats,
-                                        unit: l10n.gramsSuffix,
-                                        decimals: 1,
-                                      ),
-                                      const SizedBox(height: 8),
-                                      _DualMacroBar(
-                                        label: l10n.nutritionCal,
-                                        consumed: _todayCalories.toDouble(),
-                                        prognostic:
-                                            _plannedCalories.toDouble(),
-                                        target: (displayTargetCalories ??
-                                                effectiveTargetCalories)
-                                            .toDouble(),
-                                        unit: '',
-                                        decimals: 0,
+                                      IconButton(
+                                        onPressed: () => _shiftDay(1),
+                                        icon: const Icon(Icons.chevron_right),
+                                        color: cyan,
+                                        tooltip: l10n.nextDay,
                                       ),
                                     ],
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        12,
-                        16,
-                        12 +
-                            MediaQuery.paddingOf(context).bottom +
-                            kBottomNavigationBarHeight,
-                      ),
-                      child: Column(
-                        children: [
-                        if (_dailyRecords.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Text(
-                              _isSelectedDayToday()
-                                  ? l10n.fuelNoMealsToday
-                                  : l10n.fuelNoMealsForDay(
-                                      _dayLabel(_selectedDay),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  CyberDateStrip(
+                                    selected: _selectedDay,
+                                    onShift: _shiftDay,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  CyberPanel(
+                                    accent: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.nutritionCal,
+                                          style: const TextStyle(
+                                            color: AppColors.muted,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          '${_todayCalories.round()} kcal',
+                                          style: const TextStyle(
+                                            color: AppColors.text,
+                                            fontSize: 36,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        _DualMacroBar(
+                                          label: l10n.nutritionCal,
+                                          consumed: _todayCalories.toDouble(),
+                                          prognostic: _plannedCalories
+                                              .toDouble(),
+                                          target:
+                                              (displayTargetCalories ??
+                                                      effectiveTargetCalories)
+                                                  .toDouble(),
+                                          unit: 'kcal',
+                                          decimals: 0,
+                                        ),
+                                      ],
                                     ),
-                              style: const TextStyle(
-                                color: Color(0x8800F3FF),
-                                fontFamily: 'monospace',
-                                fontSize: 11,
-                                height: 1.35,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          l10n.nutritionDailyProgress,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1.0,
+                                            height: 1.35,
+                                            color: cyan.withValues(alpha: 0.9),
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () => setState(() {
+                                          _nutritionProgressExpanded =
+                                              !_nutritionProgressExpanded;
+                                        }),
+                                        visualDensity: VisualDensity.compact,
+                                        style: IconButton.styleFrom(
+                                          minimumSize: const Size(40, 40),
+                                          padding: const EdgeInsets.all(6),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        constraints: const BoxConstraints(
+                                          minWidth: 40,
+                                          minHeight: 40,
+                                          maxWidth: 44,
+                                          maxHeight: 44,
+                                        ),
+                                        iconSize: 22,
+                                        icon: Icon(
+                                          _nutritionProgressExpanded
+                                              ? Icons.visibility_off
+                                              : Icons.visibility,
+                                          size: 22,
+                                          color: _nutritionProgressExpanded
+                                              ? AppColors.cyberGold.withValues(
+                                                  alpha: 0.75,
+                                                )
+                                              : AppColors.cyberGold,
+                                        ),
+                                        tooltip: _nutritionProgressExpanded
+                                            ? 'Hide details'
+                                            : 'Show details',
+                                      ),
+                                    ],
+                                  ),
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    alignment: Alignment.topCenter,
+                                    child: _nutritionProgressExpanded
+                                        ? Column(
+                                            key: const ValueKey(
+                                              'nutrition_progress_expanded',
+                                            ),
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              const SizedBox(height: 8),
+                                              _DualMacroBar(
+                                                label: l10n.nutritionProtein,
+                                                color: AppColors.violet,
+                                                consumed: _todayProtein,
+                                                prognostic: _plannedProtein,
+                                                target:
+                                                    displayTargetProtein ??
+                                                    effectiveTargetProtein,
+                                                unit: l10n.gramsSuffix,
+                                                decimals: 1,
+                                              ),
+                                              const SizedBox(height: 8),
+                                              _DualMacroBar(
+                                                label: l10n.nutritionCarbs,
+                                                color: AppColors.cyan,
+                                                consumed: _todayCarbs,
+                                                prognostic: _plannedCarbs,
+                                                target:
+                                                    displayTargetCarbs ??
+                                                    effectiveTargetCarbs,
+                                                unit: l10n.gramsSuffix,
+                                                decimals: 1,
+                                              ),
+                                              const SizedBox(height: 8),
+                                              _DualMacroBar(
+                                                label: l10n.nutritionFats,
+                                                color: AppColors.amber,
+                                                consumed: _todayFats,
+                                                prognostic: _plannedFats,
+                                                target:
+                                                    displayTargetFats ??
+                                                    effectiveTargetFats,
+                                                unit: l10n.gramsSuffix,
+                                                decimals: 1,
+                                              ),
+                                              const SizedBox(height: 8),
+                                            ],
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                        for (final meal in <String>[
-                          'BREAKFAST',
-                          'LUNCH',
-                          'DINNER',
-                          ...extras,
-                        ])
-                          _MealLogSection(
-                            title: localizedMealSectionTitle(l10n, meal),
-                            entries: () {
-                              final dailyLogs =
-                                  grouped[meal] ?? const <_DailyRecord>[];
-                              final sortedLogs = List<_DailyRecord>.from(
-                                dailyLogs,
-                              );
-                              sortedLogs.sort(
-                                (a, b) => a.consumedAt.compareTo(b.consumedAt),
-                              );
-                              return sortedLogs;
-                            }(),
-                            onPlanMeal: () => _planMealFlow(meal),
-                            toItemMap: (e) => _foodItemToMap(e, l10n),
-                            buildFoodItemRow: _buildFoodItemRow,
-                          ),
-                        const SizedBox(height: 16),
-                        OutlinedButton(
-                          onPressed: () async {
-                            // Global quick-add for snacks / extras.
-                            const mt = 'EXTRA:SNACK';
-                            await _planMealFlow(mt);
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: cyan,
-                            backgroundColor: const Color(0xFF050510),
-                            side: const BorderSide(color: cyan, width: 1),
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.zero,
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              16,
+                              12,
+                              16,
+                              12 +
+                                  MediaQuery.paddingOf(context).bottom +
+                                  kBottomNavigationBarHeight,
                             ),
-                            minimumSize: const Size(double.infinity, 48),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 14,
-                              horizontal: 12,
+                            child: Column(
+                              children: [
+                                if (_dailyRecords.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: Text(
+                                      _isSelectedDayToday()
+                                          ? l10n.fuelNoMealsToday
+                                          : l10n.fuelNoMealsForDay(
+                                              _dayLabel(_selectedDay),
+                                            ),
+                                      style: const TextStyle(
+                                        color: Color(0xFF8A9BAD),
+
+                                        fontSize: 11,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                for (final meal in <String>[
+                                  'BREAKFAST',
+                                  'LUNCH',
+                                  'DINNER',
+                                  ...extras,
+                                ])
+                                  _MealLogSection(
+                                    title: localizedMealSectionTitle(
+                                      l10n,
+                                      meal,
+                                    ),
+                                    entries: () {
+                                      final dailyLogs =
+                                          grouped[meal] ??
+                                          const <_DailyRecord>[];
+                                      final sortedLogs =
+                                          List<_DailyRecord>.from(dailyLogs);
+                                      sortedLogs.sort(
+                                        (a, b) => a.consumedAt.compareTo(
+                                          b.consumedAt,
+                                        ),
+                                      );
+                                      return sortedLogs;
+                                    }(),
+                                    onPlanMeal: () => _planMealFlow(meal),
+                                    toItemMap: (e) => _foodItemToMap(e, l10n),
+                                    buildFoodItemRow: _buildFoodItemRow,
+                                  ),
+                                const SizedBox(height: 16),
+                                OutlinedButton(
+                                  onPressed: () async {
+                                    // Global quick-add for snacks / extras.
+                                    const mt = 'EXTRA:SNACK';
+                                    await _planMealFlow(mt);
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: cyan,
+                                    backgroundColor: const Color(0xFF070B12),
+                                    side: const BorderSide(
+                                      color: Color(0xFF314453),
+                                      width: 1,
+                                    ),
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.zero,
+                                    ),
+                                    minimumSize: const Size(
+                                      double.infinity,
+                                      48,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                      horizontal: 12,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    l10n.actionAddExtra,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.0,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Text(
-                            l10n.actionAddExtra,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.0,
-                            ),
-                          ),
-                        ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
-            );
-        },
-      ),
       ),
     );
   }
@@ -1500,8 +1565,7 @@ class _MealLogSectionState extends State<_MealLogSection> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
     final l10n = context.l10n;
 
     final entries = widget.entries;
@@ -1534,21 +1598,21 @@ class _MealLogSectionState extends State<_MealLogSection> {
       padding: const EdgeInsets.only(bottom: 16),
       child: InkWell(
         onTap: onPlanMeal,
-        splashColor: const Color(0x2200F3FF),
+        splashColor: const Color(0xFF243340),
         highlightColor: Colors.transparent,
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: bg,
-            border: Border.all(color: cyan, width: 1),
+            border: Border.all(color: const Color(0xFF314453), width: 1),
             boxShadow: const [
-              BoxShadow(color: Color(0x2200F3FF), blurRadius: 8),
+              BoxShadow(color: Color(0xFF243340), blurRadius: 8),
             ],
           ),
           child: DefaultTextStyle(
             style: const TextStyle(
-              color: cyan,
-              fontFamily: 'monospace',
+              color: Color(0xFFE6EDF3),
+
               letterSpacing: 0.4,
             ),
             child: Column(
@@ -1565,15 +1629,14 @@ class _MealLogSectionState extends State<_MealLogSection> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: AppColors.cyberGold,
-                          fontFamily: 'monospace',
+
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.1,
                         ),
                       ),
                     ),
                     IconButton(
-                      onPressed: () =>
-                          setState(() => _detailed = !_detailed),
+                      onPressed: () => setState(() => _detailed = !_detailed),
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(
                         minimumSize: const Size(40, 40),
@@ -1588,17 +1651,13 @@ class _MealLogSectionState extends State<_MealLogSection> {
                       ),
                       iconSize: 22,
                       icon: Icon(
-                        _detailed
-                            ? Icons.visibility_off
-                            : Icons.visibility,
+                        _detailed ? Icons.visibility_off : Icons.visibility,
                         size: 22,
                         color: _detailed
                             ? AppColors.cyberGold.withValues(alpha: 0.75)
                             : AppColors.cyberGold,
                       ),
-                      tooltip: _detailed
-                          ? 'Hide details'
-                          : 'Show details',
+                      tooltip: _detailed ? 'Hide details' : 'Show details',
                     ),
                   ],
                 ),
@@ -1607,22 +1666,16 @@ class _MealLogSectionState extends State<_MealLogSection> {
                   const SizedBox(height: 4),
                   Text(
                     '${l10n.subtotal}  ${l10n.fuelMacrosLine(subAll[0].toStringAsFixed(1), subAll[1].toStringAsFixed(1), subAll[2].toStringAsFixed(1), subAll[3].round().toString())}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      letterSpacing: 0.6,
-                    ),
+                    style: const TextStyle(fontSize: 12, letterSpacing: 0.6),
                   ),
                   if (planned.isNotEmpty || consumed.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      l10n.formatMacroCompare(
-                        subConsumed,
-                        subPlanned,
-                      ),
+                      l10n.formatMacroCompare(subConsumed, subPlanned),
                       style: const TextStyle(
                         fontSize: 10,
                         letterSpacing: 0.4,
-                        color: Color(0x8800F3FF),
+                        color: Color(0xFF8A9BAD),
                       ),
                     ),
                   ],
@@ -1634,8 +1687,8 @@ class _MealLogSectionState extends State<_MealLogSection> {
                     child: Text(
                       l10n.fuelNoItemsBlock,
                       style: const TextStyle(
-                        color: Color(0x8800F3FF),
-                        fontFamily: 'monospace',
+                        color: Color(0xFF8A9BAD),
+
                         fontSize: 11,
                         height: 1.35,
                       ),
@@ -1698,10 +1751,7 @@ class _FuelGramsDialog extends StatefulWidget {
   final String foodLabel;
   final LogIntakeTab initialTab;
 
-  const _FuelGramsDialog({
-    required this.foodLabel,
-    required this.initialTab,
-  });
+  const _FuelGramsDialog({required this.foodLabel, required this.initialTab});
 
   @override
   State<_FuelGramsDialog> createState() => _FuelGramsDialogState();
@@ -1753,8 +1803,8 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final loc = context.l10n;
 
     final timeLabel = loc.intakeTimeAt(_timeController.text);
@@ -1763,7 +1813,10 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       title: Text(
         loc.fuelLogIntakeTitle,
-        style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+        style: const TextStyle(
+          color: Color(0xFFE6EDF3),
+          fontFamily: 'monospace',
+        ),
       ),
       content: SizedBox(
         width: 520,
@@ -1778,7 +1831,6 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                     label: Text(
                       loc.intakeAddModeLogNow,
                       style: const TextStyle(
-                        fontFamily: 'monospace',
                         fontWeight: FontWeight.w800,
                         fontSize: 11,
                       ),
@@ -1789,7 +1841,6 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                     label: Text(
                       loc.intakeAddModePlan,
                       style: const TextStyle(
-                        fontFamily: 'monospace',
                         fontWeight: FontWeight.w800,
                         fontSize: 11,
                       ),
@@ -1803,10 +1854,12 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                 style: ButtonStyle(
                   foregroundColor: WidgetStateProperty.all(cyan),
                   side: WidgetStateProperty.all(
-                    const BorderSide(color: cyan, width: 1),
+                    const BorderSide(color: Color(0xFF314453), width: 1),
                   ),
                   shape: WidgetStateProperty.all(
-                    const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                    const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.zero,
+                    ),
                   ),
                 ),
                 showSelectedIcon: false,
@@ -1817,8 +1870,8 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                   Text(
                     loc.timeBlockLabel,
                     style: const TextStyle(
-                      color: cyan,
-                      fontFamily: 'monospace',
+                      color: Color(0xFFE6EDF3),
+
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
                     ),
@@ -1837,8 +1890,8 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                               child: Text(
                                 localizedTimeBlock(loc, b),
                                 style: const TextStyle(
-                                  color: cyan,
-                                  fontFamily: 'monospace',
+                                  color: Color(0xFFE6EDF3),
+
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -1880,12 +1933,15 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                         '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
                   });
                 },
-                style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: const TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
                 decoration: InputDecoration(
                   labelText: timeLabel,
                   enabledBorder: const OutlineInputBorder(
                     borderRadius: BorderRadius.zero,
-                    borderSide: BorderSide(color: cyan, width: 1),
+                    borderSide: BorderSide(color: Color(0xFF314453), width: 1),
                   ),
                   focusedBorder: const OutlineInputBorder(
                     borderRadius: BorderRadius.zero,
@@ -1902,15 +1958,15 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
-                      ),
+                      style: const TextStyle(color: Color(0xFFE6EDF3)),
                       decoration: InputDecoration(
                         labelText: widget.foodLabel,
                         enabledBorder: const OutlineInputBorder(
                           borderRadius: BorderRadius.zero,
-                          borderSide: BorderSide(color: cyan, width: 1),
+                          borderSide: BorderSide(
+                            color: Color(0xFF314453),
+                            width: 1,
+                          ),
                         ),
                         focusedBorder: const OutlineInputBorder(
                           borderRadius: BorderRadius.zero,
@@ -1930,7 +1986,10 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                         labelText: loc.unit,
                         enabledBorder: const OutlineInputBorder(
                           borderRadius: BorderRadius.zero,
-                          borderSide: BorderSide(color: cyan, width: 1),
+                          borderSide: BorderSide(
+                            color: Color(0xFF314453),
+                            width: 1,
+                          ),
                         ),
                         focusedBorder: const OutlineInputBorder(
                           borderRadius: BorderRadius.zero,
@@ -1944,8 +2003,8 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                               child: Text(
                                 u,
                                 style: const TextStyle(
-                                  color: cyan,
-                                  fontFamily: 'monospace',
+                                  color: Color(0xFFE6EDF3),
+
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -2169,7 +2228,9 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
       _all = [..._all, _foodPickFromIngredientRow(row)];
     }
 
-    final at = DateTime.parse(widget.consumedAtIsoUtc).toUtc().toIso8601String();
+    final at = DateTime.parse(
+      widget.consumedAtIsoUtc,
+    ).toUtc().toIso8601String();
     await _client.from(widget.logsTable).insert([
       for (var i = 0; i < ids.length; i++)
         {
@@ -2353,7 +2414,9 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
       final rows = <Map<String, dynamic>>[];
       final reminderLocals = <DateTime?>[];
 
-      final dates = logNow ? <DateTime>[picked.targetDates.first] : picked.targetDates;
+      final dates = logNow
+          ? <DateTime>[picked.targetDates.first]
+          : picked.targetDates;
       for (var i = 0; i < dates.length; i++) {
         final d = dates[i];
         final intakeI = DateTime(
@@ -2573,7 +2636,6 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
   }
 
   List<TextSpan> _highlight(String text, String q) {
-    const cyan = Color(0xFF00F3FF);
     final query = q.trim();
     if (query.isEmpty) {
       return [const TextSpan(text: '', children: [])]
@@ -2589,14 +2651,17 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
       TextSpan(text: text.substring(0, idx)),
       TextSpan(
         text: text.substring(idx, idx + query.length),
-        style: const TextStyle(color: cyan, fontWeight: FontWeight.w800),
+        style: const TextStyle(
+          color: Color(0xFFE6EDF3),
+          fontWeight: FontWeight.w800,
+        ),
       ),
       TextSpan(text: text.substring(idx + query.length)),
     ];
   }
 
   Future<void> _saveEdit() async {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     final e = widget.editingRecord;
     final ctrl = _gramsEditCtrl;
     if (e == null || ctrl == null) return;
@@ -2688,8 +2753,8 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
+    const cyan = Color(0xFF00E5E8);
     final loc = context.l10n;
 
     final edit = widget.editingRecord;
@@ -2705,171 +2770,178 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: cyan, width: 2)),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
-                      color: cyan,
-                      tooltip: loc.close,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFF314453), width: 1),
                     ),
-                    Expanded(
-                      child: Text(
-                        loc.fuelEditEntryTitle,
-                        textAlign: TextAlign.center,
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
+                        color: cyan,
+                        tooltip: loc.close,
+                      ),
+                      Expanded(
+                        child: Text(
+                          loc.fuelEditEntryTitle,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFE6EDF3),
+
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 48),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        typeLabel.toUpperCase(),
                         style: const TextStyle(
-                          color: cyan,
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF8A9BAD),
+
+                          fontSize: 11,
                           letterSpacing: 1.0,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 48),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      typeLabel.toUpperCase(),
-                      style: const TextStyle(
-                        color: Color(0x8800F3FF),
-                        fontFamily: 'monospace',
-                        fontSize: 11,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final base = _editConsumedAtLocal ?? DateTime.now();
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay.fromDateTime(base),
-                        );
-                        if (picked == null) return;
-                        if (!mounted) return;
-                        setState(() {
-                          _editConsumedAtLocal = DateTime(
-                            base.year,
-                            base.month,
-                            base.day,
-                            picked.hour,
-                            picked.minute,
-                          );
-                        });
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: cyan,
-                        side: const BorderSide(color: cyan, width: 1),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.zero,
+                      const SizedBox(height: 6),
+                      Text(
+                        name,
+                        style: const TextStyle(
+                          color: Color(0xFFE6EDF3),
+
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      icon: const Icon(Icons.schedule),
-                      label: Text(
-                        () {
+                      const SizedBox(height: 20),
+                      OutlinedButton.icon(
+                        onPressed: () async {
                           final base = _editConsumedAtLocal ?? DateTime.now();
-                          final hh = base.hour.toString().padLeft(2, '0');
-                          final mm = base.minute.toString().padLeft(2, '0');
-                          return loc.fuelConsumptionTimeAt('$hh:$mm');
-                        }(),
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                          fontSize: 11,
+                          final picked = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay.fromDateTime(base),
+                          );
+                          if (picked == null) return;
+                          if (!mounted) return;
+                          setState(() {
+                            _editConsumedAtLocal = DateTime(
+                              base.year,
+                              base.month,
+                              base.day,
+                              picked.hour,
+                              picked.minute,
+                            );
+                          });
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cyan,
+                          side: const BorderSide(
+                            color: Color(0xFF314453),
+                            width: 1,
+                          ),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.zero,
+                          ),
+                        ),
+                        icon: const Icon(Icons.schedule),
+                        label: Text(
+                          () {
+                            final base = _editConsumedAtLocal ?? DateTime.now();
+                            final hh = base.hour.toString().padLeft(2, '0');
+                            final mm = base.minute.toString().padLeft(2, '0');
+                            return loc.fuelConsumptionTimeAt('$hh:$mm');
+                          }(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _gramsEditCtrl,
-                      keyboardType: TextInputType.number,
-                      style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
-                      ),
-                      decoration: InputDecoration(
-                        labelText: loc.fuelAmountGrams,
-                        enabledBorder: const OutlineInputBorder(
-                          borderRadius: BorderRadius.zero,
-                          borderSide: BorderSide(color: cyan, width: 1),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _gramsEditCtrl,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Color(0xFFE6EDF3)),
+                        decoration: InputDecoration(
+                          labelText: loc.fuelAmountGrams,
+                          enabledBorder: const OutlineInputBorder(
+                            borderRadius: BorderRadius.zero,
+                            borderSide: BorderSide(
+                              color: Color(0xFF314453),
+                              width: 1,
+                            ),
+                          ),
+                          focusedBorder: const OutlineInputBorder(
+                            borderRadius: BorderRadius.zero,
+                            borderSide: BorderSide(color: cyan, width: 1.5),
+                          ),
                         ),
-                        focusedBorder: const OutlineInputBorder(
-                          borderRadius: BorderRadius.zero,
-                          borderSide: BorderSide(color: cyan, width: 1.5),
+                        autofocus: true,
+                      ),
+                      const SizedBox(height: 24),
+                      _EditReminderSection(
+                        mode: _editReminderMode,
+                        onModeChanged: (m) =>
+                            setState(() => _editReminderMode = m),
+                        specificTime: _editSpecificReminder,
+                        onPickSpecific: () async {
+                          final picked = await showTimePicker(
+                            context: context,
+                            initialTime:
+                                _editSpecificReminder ?? TimeOfDay.now(),
+                          );
+                          if (picked == null) return;
+                          if (!mounted) return;
+                          setState(() => _editSpecificReminder = picked);
+                        },
+                        minutesBeforeController: _editMinutesBeforeCtrl,
+                        onMinutesChanged: (mins) {
+                          // Prevent crashes / weirdness on empty: keep last valid.
+                          if (mins <= 0) return;
+                          setState(() => _editMinutesBefore = mins);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: _saveEdit,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cyan,
+                          side: const BorderSide(
+                            color: Color(0xFF314453),
+                            width: 1,
+                          ),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.zero,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: Text(
+                          loc.save,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.2,
+                          ),
                         ),
                       ),
-                      autofocus: true,
-                    ),
-                    const SizedBox(height: 24),
-                    _EditReminderSection(
-                      mode: _editReminderMode,
-                      onModeChanged: (m) =>
-                          setState(() => _editReminderMode = m),
-                      specificTime: _editSpecificReminder,
-                      onPickSpecific: () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: _editSpecificReminder ?? TimeOfDay.now(),
-                        );
-                        if (picked == null) return;
-                        if (!mounted) return;
-                        setState(() => _editSpecificReminder = picked);
-                      },
-                      minutesBeforeController: _editMinutesBeforeCtrl,
-                      onMinutesChanged: (mins) {
-                        // Prevent crashes / weirdness on empty: keep last valid.
-                        if (mins <= 0) return;
-                        setState(() => _editMinutesBefore = mins);
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _saveEdit,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: cyan,
-                        side: const BorderSide(color: cyan, width: 1),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.zero,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: Text(
-                        loc.save,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
             ),
           ),
         ),
@@ -2885,7 +2957,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
               loc.fuelPlanningSaved,
               style: const TextStyle(
                 color: Color(0xFF88CCFF),
-                fontFamily: 'monospace',
+
                 fontSize: 11,
                 letterSpacing: 0.8,
               ),
@@ -2902,7 +2974,9 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: cyan, width: 2)),
+              border: Border(
+                bottom: BorderSide(color: Color(0xFF314453), width: 1),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -2918,15 +2992,12 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                   child: TextField(
                     controller: _controller,
                     onChanged: _applyFilter,
-                    style: const TextStyle(
-                      color: cyan,
-                      fontFamily: 'monospace',
-                    ),
+                    style: const TextStyle(color: Color(0xFFE6EDF3)),
                     decoration: InputDecoration(
                       hintText: loc.searchHint,
                       hintStyle: const TextStyle(
                         color: Color(0xFF757575),
-                        fontFamily: 'monospace',
+
                         fontSize: 13,
                       ),
                       prefixIcon: const Icon(Icons.search),
@@ -2967,7 +3038,10 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                             ),
                       enabledBorder: const OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
-                        borderSide: BorderSide(color: cyan, width: 1),
+                        borderSide: BorderSide(
+                          color: Color(0xFF314453),
+                          width: 1,
+                        ),
                       ),
                       focusedBorder: const OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
@@ -2982,7 +3056,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           planBanner,
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: OutlinedButton.icon(
+            child: FilledButton.icon(
               onPressed: _loading || _photoSaving ? null : _openMealPhotoFlow,
               icon: _photoSaving
                   ? const SizedBox(
@@ -2995,16 +3069,10 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                     )
                   : const Icon(Icons.photo_camera),
               label: Text(loc.mealPhotoButton),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.cyberGold,
-                side: const BorderSide(color: AppColors.cyberGold),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.zero,
-                ),
-                textStyle: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w800,
-                ),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: AppColors.background,
+                minimumSize: const Size.fromHeight(48),
               ),
             ),
           ),
@@ -3016,7 +3084,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                     padding: const EdgeInsets.all(16),
                     child: SelectableText(
                       _error.toString(),
-                      style: const TextStyle(color: cyan),
+                      style: const TextStyle(color: Color(0xFFE6EDF3)),
                     ),
                   )
                 : _results.isEmpty
@@ -3029,8 +3097,8 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                           Text(
                             loc.noItemsFound,
                             style: const TextStyle(
-                              color: cyan,
-                              fontFamily: 'monospace',
+                              color: Color(0xFFE6EDF3),
+
                               letterSpacing: 0.8,
                             ),
                           ),
@@ -3052,8 +3120,8 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                         title: RichText(
                           text: TextSpan(
                             style: const TextStyle(
-                              color: Color(0xAA00F3FF),
-                              fontFamily: 'monospace',
+                              color: Color(0xFF8A9BAD),
+
                               letterSpacing: 0.6,
                             ),
                             children: _highlight(item.name, _q),
@@ -3066,7 +3134,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                               item.listMacroSubtitle(loc),
                               style: const TextStyle(
                                 color: Color(0xFF757575),
-                                fontFamily: 'monospace',
+
                                 fontSize: 12,
                               ),
                             ),
@@ -3115,10 +3183,8 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           })?
         >(
           context: context,
-          builder: (context) => _FuelGramsDialog(
-            foodLabel: label,
-            initialTab: initialTab,
-          ),
+          builder: (context) =>
+              _FuelGramsDialog(foodLabel: label, initialTab: initialTab),
         );
     if (res == null) return null;
     final raw = res.grams.trim();
@@ -3510,8 +3576,7 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
     final add = await showDialog<bool>(
       context: context,
       builder: (ctx) {
-        const bg = Color(0xFF050510);
-        const cyan = Color(0xFF00F3FF);
+        const bg = Color(0xFF070B12);
         const gold = AppColors.cyberGold;
         return AlertDialog(
           backgroundColor: bg,
@@ -3523,8 +3588,8 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
           content: Text(
             'Item Found: $displayName\n\nAdd this ingredient to your library?',
             style: const TextStyle(
-              color: cyan,
-              fontFamily: 'monospace',
+              color: Color(0xFFE6EDF3),
+
               fontSize: 13,
               height: 1.35,
             ),
@@ -3534,21 +3599,14 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
               onPressed: () => Navigator.of(ctx).pop(false),
               child: const Text(
                 'CANCEL',
-                style: TextStyle(
-                  color: Color(0xFF88CCFF),
-                  fontFamily: 'monospace',
-                ),
+                style: TextStyle(color: Color(0xFF88CCFF)),
               ),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text(
                 'ADD',
-                style: TextStyle(
-                  color: gold,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w800,
-                ),
+                style: TextStyle(color: gold, fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -3649,8 +3707,7 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF050510);
-    const cyan = Color(0xFF00F3FF);
+    const bg = Color(0xFF070B12);
     const gold = AppColors.cyberGold;
     final accent = gold;
 
@@ -3670,16 +3727,15 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
             children: [
               Text(
                 'Barcode: ${widget.product.barcode}',
-                style: const TextStyle(
-                  color: Color(0x8800F3FF),
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                ),
+                style: const TextStyle(color: Color(0xFF8A9BAD), fontSize: 11),
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _name,
-                style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: const TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
                 decoration: _dec('Product name', accent),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Required' : null,
@@ -3688,8 +3744,8 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
               Text(
                 'Per 100g',
                 style: TextStyle(
-                  color: cyan.withValues(alpha: 0.9),
-                  fontFamily: 'monospace',
+                  color: Color(0xFFE6EDF3).withValues(alpha: 0.9),
+
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
                   fontSize: 12,
@@ -3701,7 +3757,10 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: const TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
                 decoration: _dec('Energy (kcal)', accent),
                 validator: (v) =>
                     double.tryParse((v ?? '').trim().replaceAll(',', '.')) ==
@@ -3718,10 +3777,7 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
-                      ),
+                      style: const TextStyle(color: Color(0xFFE6EDF3)),
                       decoration: _dec('Protein (g)', accent),
                     ),
                   ),
@@ -3732,10 +3788,7 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
-                      ),
+                      style: const TextStyle(color: Color(0xFFE6EDF3)),
                       decoration: _dec('Carbs (g)', accent),
                     ),
                   ),
@@ -3747,7 +3800,10 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                style: const TextStyle(
+                  color: Color(0xFFE6EDF3),
+                  fontFamily: 'monospace',
+                ),
                 decoration: _dec('Fats (g)', accent),
               ),
             ],
@@ -3789,7 +3845,7 @@ class _EditReminderSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00F3FF);
+    const cyan = Color(0xFF00E5E8);
     final loc = context.l10n;
     const quickOffsets = [5, 15, 30, 60];
     final specificLabel = specificTime == null
@@ -3802,8 +3858,8 @@ class _EditReminderSection extends StatelessWidget {
         Text(
           loc.reminder,
           style: const TextStyle(
-            color: Color(0x8800F3FF),
-            fontFamily: 'monospace',
+            color: Color(0xFF8A9BAD),
+
             fontSize: 11,
             letterSpacing: 1.0,
             fontWeight: FontWeight.w800,
@@ -3831,14 +3887,13 @@ class _EditReminderSection extends StatelessWidget {
             foregroundColor: WidgetStateProperty.all(cyan),
             textStyle: WidgetStateProperty.all(
               const TextStyle(
-                fontFamily: 'monospace',
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
               ),
             ),
             side: WidgetStateProperty.all(
-              const BorderSide(color: cyan, width: 1),
+              const BorderSide(color: Color(0xFF314453), width: 1),
             ),
             shape: WidgetStateProperty.all(
               const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
@@ -3854,8 +3909,8 @@ class _EditReminderSection extends StatelessWidget {
                 child: Text(
                   loc.specificTime,
                   style: const TextStyle(
-                    color: cyan,
-                    fontFamily: 'monospace',
+                    color: Color(0xFFE6EDF3),
+
                     fontSize: 12,
                   ),
                 ),
@@ -3864,14 +3919,14 @@ class _EditReminderSection extends StatelessWidget {
                 onPressed: onPickSpecific,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: cyan,
-                  side: const BorderSide(color: cyan, width: 1),
+                  side: const BorderSide(color: Color(0xFF314453), width: 1),
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.zero,
                   ),
                 ),
                 child: Text(
                   specificLabel,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                  style: const TextStyle(fontSize: 11),
                 ),
               ),
             ],
@@ -3883,8 +3938,8 @@ class _EditReminderSection extends StatelessWidget {
                 child: Text(
                   loc.minutes,
                   style: const TextStyle(
-                    color: cyan,
-                    fontFamily: 'monospace',
+                    color: Color(0xFFE6EDF3),
+
                     fontSize: 12,
                   ),
                 ),
@@ -3895,7 +3950,10 @@ class _EditReminderSection extends StatelessWidget {
                   controller: minutesBeforeController,
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.left,
-                  style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                  style: const TextStyle(
+                    color: Color(0xFFE6EDF3),
+                    fontFamily: 'monospace',
+                  ),
                   onChanged: (v) {
                     final t = v.trim();
                     if (t.isEmpty) {
@@ -3929,15 +3987,14 @@ class _EditReminderSection extends StatelessWidget {
                   label: Text(
                     '$m',
                     style: const TextStyle(
-                      fontFamily: 'monospace',
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.6,
                       color: cyan,
                       fontSize: 11,
                     ),
                   ),
-                  backgroundColor: const Color(0xFF050510),
-                  side: const BorderSide(color: cyan, width: 1),
+                  backgroundColor: const Color(0xFF070B12),
+                  side: const BorderSide(color: Color(0xFF314453), width: 1),
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.zero,
                   ),
@@ -3954,111 +4011,12 @@ class _EditReminderSection extends StatelessWidget {
   }
 }
 
-/// One bar: full width = daily target; solid = consumed; dashed/ghost = planned slice;
-/// gold strip at trailing edge = goal marker.
-class _UnifiedMacroBarPainter extends CustomPainter {
-  final double consumed;
-  final double prognostic;
-  final double target;
-
-  _UnifiedMacroBarPainter({
-    required this.consumed,
-    required this.prognostic,
-    required this.target,
-  });
-
-  static void _dottedHorizontal(
-    Canvas canvas,
-    double x0,
-    double x1,
-    double y,
-    Paint paint,
-  ) {
-    final step = (paint.strokeWidth <= 1.0) ? 5.0 : 6.0;
-    final r = math.max(0.9, paint.strokeWidth * 0.9);
-    for (var x = x0; x <= x1; x += step) {
-      canvas.drawCircle(Offset(x, y), r, paint);
-    }
-  }
-
-  static void _dottedVertical(
-    Canvas canvas,
-    double x,
-    double y0,
-    double y1,
-    Paint paint,
-  ) {
-    final step = (paint.strokeWidth <= 1.0) ? 4.5 : 5.5;
-    final r = math.max(0.9, paint.strokeWidth * 0.9);
-    for (var y = y0; y <= y1; y += step) {
-      canvas.drawCircle(Offset(x, y), r, paint);
-    }
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    if (w <= 0 || h <= 0) return;
-
-    final t = target > 0 ? target : 1.0;
-    var consPx = (consumed / t) * w;
-    var progPx = (prognostic / t) * w;
-    if (!consPx.isFinite) consPx = 0;
-    if (!progPx.isFinite) progPx = 0;
-    consPx = consPx.clamp(0.0, w);
-    progPx = progPx.clamp(0.0, w);
-    if (progPx < consPx) progPx = consPx;
-
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, h),
-      Paint()..color = const Color(0x2200F3FF),
-    );
-
-    final extW = progPx - consPx;
-    if (extW > 0) {
-      canvas.drawRect(
-        Rect.fromLTWH(consPx, 0, extW, h),
-        Paint()..color = const Color(0x1588CCFF),
-      );
-      final edge = Paint()
-        ..color = const Color(0xAA88CCFF)
-        ..strokeWidth = 1.1
-        ..style = PaintingStyle.fill;
-      _dottedHorizontal(canvas, consPx, progPx, 0.9, edge);
-      _dottedHorizontal(canvas, consPx, progPx, h - 0.9, edge);
-      _dottedVertical(canvas, progPx.clamp(1.0, w - 1), 0.8, h - 0.8, edge);
-    }
-
-    if (consPx > 0) {
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, consPx, h),
-        Paint()..color = const Color(0xFF00F3FF),
-      );
-    }
-
-    canvas.drawRect(
-      Rect.fromLTWH(w - 2, 0, 2, h),
-      Paint()..color = AppColors.cyberGold,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _UnifiedMacroBarPainter oldDelegate) {
-    return oldDelegate.consumed != consumed ||
-        oldDelegate.prognostic != prognostic ||
-        oldDelegate.target != target;
-  }
-}
-
 class _DualMacroBar extends StatelessWidget {
   final String label;
-  final double consumed;
-  final double prognostic;
-  final double target;
+  final double consumed, prognostic, target;
   final String unit;
   final int decimals;
-
+  final Color? color;
   const _DualMacroBar({
     required this.label,
     required this.consumed,
@@ -4066,77 +4024,24 @@ class _DualMacroBar extends StatelessWidget {
     required this.target,
     required this.unit,
     required this.decimals,
+    this.color,
   });
-
-  String _fmt(double v) {
-    if (decimals <= 0) return v.round().toString();
-    return v.toStringAsFixed(decimals);
-  }
-
-  String _shortLabel(String raw) {
-    final t = raw.trim().toLowerCase();
-    if (t.startsWith('protein')) return 'PRO';
-    if (t.contains('carb') || t.contains('въг')) return 'CHO';
-    if (t.contains('fat') || t.contains('маз')) return 'FAT';
-    if (t.contains('cal')) return 'KCAL';
-    return raw.length > 6
-        ? raw.substring(0, 6).toUpperCase()
-        : raw.toUpperCase();
-  }
-
+  String _fmt(double v) =>
+      decimals == 0 ? v.round().toString() : v.toStringAsFixed(decimals);
   @override
   Widget build(BuildContext context) {
-    final t = target > 0 ? target : 1.0;
-    final u = unit.isEmpty ? '' : unit;
-    final plannedPending = math.max(0.0, prognostic - consumed);
-    final short = _shortLabel(label);
-    final overlayText =
-        '$short: C: ${_fmt(consumed)}$u / T: ${_fmt(target)}$u (P: ${_fmt(plannedPending)}$u)';
-
-    return LayoutBuilder(
-      builder: (context, c) {
-        final fw = c.maxWidth;
-        if (fw <= 0) return const SizedBox(height: 18);
-        return SizedBox(
-          height: 18,
-          width: fw,
-          child: Stack(
-            alignment: Alignment.centerLeft,
-            children: [
-              CustomPaint(
-                size: Size(fw, 18),
-                painter: _UnifiedMacroBarPainter(
-                  consumed: consumed,
-                  prognostic: prognostic,
-                  target: t,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  overlayText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.cyberGold,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
-                    letterSpacing: 0.2,
-                    shadows: [
-                      Shadow(
-                        color: Color(0xCC000000),
-                        blurRadius: 2,
-                        offset: Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+    final pending = math.max(0.0, prognostic - consumed);
+    final isBg = Localizations.localeOf(context).languageCode == 'bg';
+    return CyberProgress(
+      label: label,
+      valueLabel: '${_fmt(consumed)} / ${_fmt(target)} $unit',
+      consumed: consumed,
+      planned: prognostic,
+      target: target,
+      color: color ?? Theme.of(context).colorScheme.primary,
+      pendingLabel: pending > 0
+          ? '${isBg ? "Планирани" : "Planned"} +${_fmt(pending)} $unit'
+          : null,
     );
   }
 }
