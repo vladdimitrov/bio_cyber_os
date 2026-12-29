@@ -23,6 +23,11 @@ flutter test
 `supabase/checks/rls_check.sql` показва дали таблиците са защитени с Row Level
 Security. Пуска се в Supabase → SQL Editor и само чете.
 
+## Настроение и сън в Check-In
+
+Пуснете `supabase/migrations/20261229150000_mood_sleep_columns.sql` в Supabase →
+SQL Editor. Дотогава приложението записва двете стойности като текст в бележките.
+
 ## Разпознаване на храна по снимка
 
 Снимката минава през функцията `supabase/functions/analyze-meal` към Claude API.

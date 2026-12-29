@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
 
+import '../mood_sleep.dart';
+
 class CheckInScreen extends StatefulWidget {
   const CheckInScreen({super.key});
 
@@ -135,6 +137,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
         );
         return;
       }
+      if (!mounted) return;
+      final moodSleepLines = _moodSleepLines(res.mood, res.sleepHours);
       final feelName = await _ensureFeelName(res.feelType);
       if (feelName == null) return;
       final payload = res.toUpsertMap(
@@ -142,7 +146,11 @@ class _CheckInScreenState extends State<CheckInScreen> {
         isoUtc: _isoUtc,
         feelType: feelName,
       );
-      await _client.from(_table).insert(payload);
+      await saveCheckIn(
+        payload: payload,
+        fallbackLines: moodSleepLines,
+        write: (p) => _client.from(_table).insert(p),
+      );
       if (!mounted) return;
       await _fetch();
     } catch (e) {
@@ -189,6 +197,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
       feelType: asText(row['symptom_type']),
       intensity: asInt(row['intensity']),
       notes: asText(row['notes']),
+      mood: asInt(row['mood']),
+      sleepHours: asDouble(row['sleep_hours']),
     );
 
     final res = await showDialog<_FeelLogDraft?>(
@@ -210,6 +220,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
         );
         return;
       }
+      if (!mounted) return;
+      final moodSleepLines = _moodSleepLines(res.mood, res.sleepHours);
       final feelName = await _ensureFeelName(res.feelType);
       if (feelName == null) return;
       final payload = res.toUpsertMap(
@@ -217,7 +229,12 @@ class _CheckInScreenState extends State<CheckInScreen> {
         isoUtc: _isoUtc,
         feelType: feelName,
       );
-      await _client.from(_table).update(payload).eq('id', id).eq('user_id', uid);
+      await saveCheckIn(
+        payload: payload,
+        fallbackLines: moodSleepLines,
+        write: (p) =>
+            _client.from(_table).update(p).eq('id', id).eq('user_id', uid),
+      );
       if (!mounted) return;
       await _fetch();
     } catch (e) {
@@ -226,6 +243,14 @@ class _CheckInScreenState extends State<CheckInScreen> {
         SnackBar(content: Text(e.toString())),
       );
     }
+  }
+
+  List<String> _moodSleepLines(int? mood, double? sleepHours) {
+    final loc = AppLocalizations.of(context)!;
+    return [
+      if (mood != null) loc.moodLineShort(mood),
+      if (sleepHours != null) loc.sleepLineShort(formatSleepHours(sleepHours)),
+    ];
   }
 
   Future<String?> _ensureFeelName(String raw) async {
@@ -475,6 +500,13 @@ class _CheckInScreenState extends State<CheckInScreen> {
                                   'Glu ${fmtNum(glucose, decimals: 1)}',
                               ];
 
+                              final mood = row['mood'];
+                              final sleep = row['sleep_hours'];
+                              final moodSleep = _moodSleepLines(
+                                mood is num ? mood.toInt() : null,
+                                sleep is num ? sleep.toDouble() : null,
+                              );
+
                               final feelLabel = _nonEmpty(row['symptom_type']);
                               final intensity = row['intensity'];
                               final intensityInt = intensity is num
@@ -580,6 +612,16 @@ class _CheckInScreenState extends State<CheckInScreen> {
                                             ),
                                           ),
                                         ],
+                                        if (moodSleep.isNotEmpty) ...[
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            moodSleep.join('  ·  '),
+                                            style: const TextStyle(
+                                              color: Color(0xAA00F3FF),
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
                                         if (notes.isNotEmpty) ...[
                                           const SizedBox(height: 6),
                                           Text(
@@ -649,6 +691,10 @@ class _FeelLogDraft {
   final int? intensity;
   final String notes;
 
+  /// 1 (worst) to 4 (best).
+  final int? mood;
+  final double? sleepHours;
+
   const _FeelLogDraft({
     this.id,
     required this.createdAtLocal,
@@ -661,6 +707,8 @@ class _FeelLogDraft {
     required this.feelType,
     required this.intensity,
     required this.notes,
+    required this.mood,
+    required this.sleepHours,
   });
 
   Map<String, dynamic> toUpsertMap({
@@ -671,6 +719,9 @@ class _FeelLogDraft {
     final map = <String, dynamic>{
       'user_id': userId,
       'created_at': isoUtc(createdAtLocal),
+      // Sent even when null, so that an edit can clear them.
+      'mood': mood,
+      'sleep_hours': sleepHours,
     };
     if (bodyTemp != null) map['body_temp'] = bodyTemp;
     if (heartRate != null) map['heart_rate'] = heartRate;
@@ -728,6 +779,7 @@ class _CheckInDialogState extends State<_CheckInDialog> {
   int? _moodEmojiIdx;
 
   bool _saving = false;
+  bool _sleepInvalid = false;
 
   @override
   void initState() {
@@ -746,6 +798,10 @@ class _CheckInDialogState extends State<_CheckInDialog> {
       }
       if (d.spo2 != null) _spo2Ctrl.text = d.spo2.toString();
       _notesCtrl.text = d.notes;
+      _moodEmojiIdx = d.mood;
+      if (d.sleepHours != null) {
+        _sleepHoursCtrl.text = formatSleepHours(d.sleepHours!);
+      }
       if (d.intensity != null) {
         _intensity = d.intensity!.toDouble();
         final ie = d.intensity!;
@@ -928,6 +984,12 @@ class _CheckInDialogState extends State<_CheckInDialog> {
 
   Future<void> _save() async {
     if (_saving) return;
+    final sleepText = _sleepHoursCtrl.text.trim();
+    final sleepHours = parseSleepHours(sleepText);
+    if (sleepText.isNotEmpty && sleepHours == null) {
+      setState(() => _sleepInvalid = true);
+      return;
+    }
     setState(() => _saving = true);
     try {
       final loc = AppLocalizations.of(context)!;
@@ -942,20 +1004,6 @@ class _CheckInDialogState extends State<_CheckInDialog> {
       final tagTrim = (_selectedFeelType ?? '').trim();
       final feelOut = tagTrim.isEmpty ? defaultTag : tagTrim;
 
-      final extra = <String>[];
-      if (_moodEmojiIdx != null) {
-        extra.add(loc.moodLineShort(_moodEmojiIdx!));
-      }
-      final sleep = _sleepHoursCtrl.text.trim();
-      if (sleep.isNotEmpty) {
-        extra.add(loc.sleepLineShort(sleep));
-      }
-      var notesOut = _notesCtrl.text.trim();
-      if (extra.isNotEmpty) {
-        final prefix = extra.join('\n');
-        notesOut = notesOut.isEmpty ? prefix : '$prefix\n$notesOut';
-      }
-
       final draft = _FeelLogDraft(
         id: widget.initialDraft?.id,
         createdAtLocal: _createdAtLocal,
@@ -967,7 +1015,9 @@ class _CheckInDialogState extends State<_CheckInDialog> {
         glucose: null,
         feelType: feelOut,
         intensity: clampedIntensity,
-        notes: notesOut,
+        notes: _notesCtrl.text.trim(),
+        mood: _moodEmojiIdx,
+        sleepHours: sleepHours,
       );
 
       if (!mounted) return;
@@ -1097,14 +1147,23 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                 title: loc.moodLabel,
                 emojis: _moodEmojis,
                 selected: _moodEmojiIdx,
-                onPick: (i) => setState(() => _moodEmojiIdx = i),
+                // Tapping the selected mood again clears it.
+                onPick: (i) => setState(
+                  () => _moodEmojiIdx = _moodEmojiIdx == i ? null : i,
+                ),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: _sleepHoursCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 style: const TextStyle(color: cyan, fontFamily: 'monospace'),
-                decoration: _dec(loc.sleepHoursLabel),
+                onChanged: (_) {
+                  if (_sleepInvalid) setState(() => _sleepInvalid = false);
+                },
+                decoration: _dec(loc.sleepHoursLabel).copyWith(
+                  errorText: _sleepInvalid ? loc.sleepHoursInvalid : null,
+                  errorMaxLines: 2,
+                ),
               ),
               const SizedBox(height: 12),
               ExpansionTile(
