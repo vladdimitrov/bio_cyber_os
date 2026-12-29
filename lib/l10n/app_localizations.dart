@@ -1627,6 +1627,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load tags: {details}'**
   String failedFeelList(String details);
+
+  /// No description provided for @scanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SCAN CODE'**
+  String get scanTitle;
+
+  /// No description provided for @scanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at a barcode or QR code, or pick a photo of it.'**
+  String get scanHint;
+
+  /// No description provided for @scanTorch.
+  ///
+  /// In en, this message translates to:
+  /// **'Torch'**
+  String get scanTorch;
+
+  /// No description provided for @scanFlipCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch camera'**
+  String get scanFlipCamera;
+
+  /// No description provided for @scanFromPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Read code from a photo'**
+  String get scanFromPhoto;
+
+  /// No description provided for @scanFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking up the product…'**
+  String get scanFetching;
+
+  /// No description provided for @scanNoCodeInPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'No product code found in this photo.'**
+  String get scanNoCodeInPhoto;
+
+  /// No description provided for @scanNoProductNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has no product number. Try the barcode on the pack.'**
+  String get scanNoProductNumber;
+
+  /// No description provided for @scanCameraError.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera error. Try again.'**
+  String get scanCameraError;
+
+  /// No description provided for @scanLookupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The product could not be looked up. Check your connection.'**
+  String get scanLookupFailed;
+
+  /// No description provided for @scanProductNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Product not found. Please enter it manually.'**
+  String get scanProductNotFound;
+
+  /// No description provided for @photoFromCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'TAKE PHOTO'**
+  String get photoFromCamera;
+
+  /// No description provided for @photoFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'GALLERY'**
+  String get photoFromGallery;
+
+  /// No description provided for @photoPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is sent to Anthropic for recognition. The app does not store it.'**
+  String get photoPrivacyNote;
+
+  /// No description provided for @mealPhotoButton.
+  ///
+  /// In en, this message translates to:
+  /// **'RECOGNIZE FROM PHOTO'**
+  String get mealPhotoButton;
+
+  /// No description provided for @mealPhotoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'FOOD FROM PHOTO'**
+  String get mealPhotoTitle;
+
+  /// No description provided for @mealPhotoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Photograph the dish from above. For a better weight estimate, lay your hand or a ruler next to the food.'**
+  String get mealPhotoHint;
+
+  /// No description provided for @mealPhotoWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing the photo…'**
+  String get mealPhotoWorking;
+
+  /// No description provided for @mealPhotoNoFood.
+  ///
+  /// In en, this message translates to:
+  /// **'No food was recognized. Try a closer, brighter photo.'**
+  String get mealPhotoNoFood;
+
+  /// No description provided for @mealPhotoScaleRuler.
+  ///
+  /// In en, this message translates to:
+  /// **'Weights estimated by the ruler. Check them before saving.'**
+  String get mealPhotoScaleRuler;
+
+  /// No description provided for @mealPhotoScaleHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Weights estimated by your hand. Check them before saving.'**
+  String get mealPhotoScaleHand;
+
+  /// No description provided for @mealPhotoScaleTableware.
+  ///
+  /// In en, this message translates to:
+  /// **'Weights estimated by the tableware. Check them before saving.'**
+  String get mealPhotoScaleTableware;
+
+  /// No description provided for @mealPhotoScaleNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the photo shows the scale, so the weights are rough. Check them before saving.'**
+  String get mealPhotoScaleNone;
+
+  /// No description provided for @mealPhotoItemDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'{kcal} kcal · estimate {min}–{max} g'**
+  String mealPhotoItemDetails(String kcal, String min, String max);
+
+  /// No description provided for @mealPhotoTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'TOTAL: {kcal} kcal'**
+  String mealPhotoTotal(String kcal);
+
+  /// No description provided for @mealPhotoLogEaten.
+  ///
+  /// In en, this message translates to:
+  /// **'LOG AS EATEN'**
+  String get mealPhotoLogEaten;
+
+  /// No description provided for @mealPhotoLogPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'ADD TO PLAN'**
+  String get mealPhotoLogPlan;
+
+  /// No description provided for @mealPhotoErrNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo recognition is not switched on for this app yet.'**
+  String get mealPhotoErrNotConfigured;
+
+  /// No description provided for @mealPhotoErrDailyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You have reached today\'s photo limit. Try again tomorrow.'**
+  String get mealPhotoErrDailyLimit;
+
+  /// No description provided for @mealPhotoErrSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again to use photo recognition.'**
+  String get mealPhotoErrSignIn;
+
+  /// No description provided for @mealPhotoErrNoRuler.
+  ///
+  /// In en, this message translates to:
+  /// **'The hand or the ruler scale could not be read. Lay the hand flat beside the ruler, without covering the numbers.'**
+  String get mealPhotoErrNoRuler;
+
+  /// No description provided for @mealPhotoErrBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition is busy right now. Try again in a minute.'**
+  String get mealPhotoErrBusy;
+
+  /// No description provided for @mealPhotoErrFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be analyzed. Check your connection and try again.'**
+  String get mealPhotoErrFailed;
+
+  /// No description provided for @handCalibrateOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'SET UP HAND SCALE (OPTIONAL)'**
+  String get handCalibrateOptional;
+
+  /// No description provided for @handCalibrated.
+  ///
+  /// In en, this message translates to:
+  /// **'HAND SCALE IS SET'**
+  String get handCalibrated;
+
+  /// No description provided for @handTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'HAND SCALE'**
+  String get handTitle;
+
+  /// No description provided for @handHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lay your hand flat beside a centimetre ruler and photograph both from above, with the whole hand in the frame. Do this once; after that your hand in a meal photo shows the size of the food.'**
+  String get handHint;
+
+  /// No description provided for @handCheckValues.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the measurements and correct them if needed. Empty fields are not used.'**
+  String get handCheckValues;
+
+  /// No description provided for @handMiddleLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Middle finger, length'**
+  String get handMiddleLength;
+
+  /// No description provided for @handIndexLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Index finger, length'**
+  String get handIndexLength;
+
+  /// No description provided for @handIndexWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Index finger, width at the middle joint'**
+  String get handIndexWidth;
+
+  /// No description provided for @handThumbNail.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumb nail, width'**
+  String get handThumbNail;
+
+  /// No description provided for @handKnuckles.
+  ///
+  /// In en, this message translates to:
+  /// **'Width across the knuckles, without the thumb'**
+  String get handKnuckles;
+
+  /// No description provided for @handValueOutOfRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{field}: enter {min} to {max} cm, or leave it empty.'**
+  String handValueOutOfRange(String field, String min, String max);
 }
 
 class _AppLocalizationsDelegate

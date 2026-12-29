@@ -22,6 +22,8 @@ import '../../../core/widgets/schedule_selector.dart';
 import '../../../core/models/ingredient.dart';
 import '../../../core/widgets/diet_indicator_badges.dart';
 import '../../food/screens/barcode_scanner_screen.dart';
+import '../../food/screens/meal_photo_screen.dart';
+import '../../food/services/meal_photo_service.dart';
 import '../../../core/settings/measurement_settings.dart';
 import '../../../core/settings/unit_options.dart';
 import '../../../core/settings/unit_converter.dart';
@@ -2051,6 +2053,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
   final _editMinutesBeforeCtrl = TextEditingController(text: '5');
   int _editMinutesBefore = 5;
   bool _barcodeBusy = false;
+  bool _photoSaving = false;
 
   @override
   void initState() {
@@ -2090,6 +2093,97 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
     _editMinutesBeforeCtrl.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _openMealPhotoFlow() async {
+    final day = DateTime.parse(widget.consumedAtIsoUtc).toLocal();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final res = await Navigator.of(context).push<MealPhotoResult>(
+      MaterialPageRoute(
+        builder: (_) => MealPhotoScreen(
+          canLogAsEaten: !DateTime(day.year, day.month, day.day).isAfter(today),
+        ),
+      ),
+    );
+    if (res == null || res.items.isEmpty || !mounted) return;
+    setState(() => _photoSaving = true);
+    try {
+      await _saveMealPhoto(res);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      debugPrint('Saving a recognized meal failed: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(supabaseWriteErrorMessage(e)),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _photoSaving = false);
+    }
+  }
+
+  /// Adds the recognized foods to the library where needed, then logs them
+  /// together at the time this sheet was opened for.
+  Future<void> _saveMealPhoto(MealPhotoResult res) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw Exception(context.l10n.msgSignInLogFood);
+
+    // Reuse a library entry only when its calories agree, so a different food
+    // with the same name does not change the totals the user confirmed.
+    String? libraryId(MealItem item) {
+      for (final p in _all) {
+        if (p.type == _FoodType.ingredient &&
+            p.name.trim().toLowerCase() == item.name.toLowerCase() &&
+            (p.caloriesPer100g - item.kcal).abs() <=
+                math.max(5, item.kcal * 0.1)) {
+          return p.id;
+        }
+      }
+      return null;
+    }
+
+    final ids = [for (final i in res.items) libraryId(i)];
+    for (var i = 0; i < ids.length; i++) {
+      if (ids[i] != null) continue;
+      final item = res.items[i];
+      final row = await _client
+          .from('ingredients')
+          .insert({
+            'name': item.name,
+            'calories_per_100g': item.kcal,
+            'protein_per_100g': item.protein,
+            'carbs_per_100g': item.carbs,
+            'fat_per_100g': item.fat,
+            'is_gluten_free': false,
+            'glycemic_index': null,
+            'allergen_level': 1,
+            'user_id': uid,
+          })
+          .select()
+          .single();
+      ids[i] = row['id'].toString();
+      // Known from now on, so a retry after a failed log does not add it twice.
+      _all = [..._all, _foodPickFromIngredientRow(row)];
+    }
+
+    final at = DateTime.parse(widget.consumedAtIsoUtc).toUtc().toIso8601String();
+    await _client.from(widget.logsTable).insert([
+      for (var i = 0; i < ids.length; i++)
+        {
+          'user_id': uid,
+          'created_at': at,
+          'scheduled_at': at,
+          'ingredient_id': ids[i],
+          'amount_grams': res.items[i].grams,
+          'unit': 'g',
+          'meal_type': widget.mealType,
+          'consumed_at': at,
+          'is_consumed': res.eaten,
+        },
+    ]);
   }
 
   Future<void> _openBarcodeFlow() async {
@@ -2165,7 +2259,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
 
   Future<_OffProduct?> _fetchOpenFoodFacts(String barcode) async {
     final uri = Uri.parse(
-      'https://world.openfoodfacts.org/api/v2/product/$barcode.json',
+      'https://world.openfoodfacts.org/api/v2/product/${Uri.encodeComponent(barcode)}.json',
     );
     final res = await http.get(uri).timeout(const Duration(seconds: 12));
     if (res.statusCode != 200) return null;
@@ -2886,6 +2980,34 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
             ),
           ),
           planBanner,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: OutlinedButton.icon(
+              onPressed: _loading || _photoSaving ? null : _openMealPhotoFlow,
+              icon: _photoSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.cyberGold,
+                      ),
+                    )
+                  : const Icon(Icons.photo_camera),
+              label: Text(loc.mealPhotoButton),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.cyberGold,
+                side: const BorderSide(color: AppColors.cyberGold),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.zero,
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -3449,12 +3571,24 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
         'user_id': uid,
       };
 
-      final inserted = await _client
+      Future<dynamic> insert(Map<String, dynamic> row) => _client
           .from('ingredients')
-          .insert(payload)
+          .insert(row)
           .select(
             'id,name,calories_per_100g,protein_per_100g,carbs_per_100g,fat_per_100g',
           );
+      dynamic inserted;
+      try {
+        // With the barcode saved, the next scan finds this item in the library.
+        inserted = await insert({
+          ...payload,
+          'barcode': widget.product.barcode,
+        });
+      } on PostgrestException catch (e) {
+        // The barcode column comes from a migration that may be missing.
+        if (!e.message.contains('barcode')) rethrow;
+        inserted = await insert(payload);
+      }
       final rows = (inserted as List).cast<Map<String, dynamic>>();
       if (rows.isEmpty) {
         throw Exception('Insert returned no rows');

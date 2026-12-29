@@ -2134,7 +2134,11 @@ class _SupplementDialogState extends State<_SupplementDialog> {
 
   Future<void> _scanBarcodeAndFill() async {
     if (_barcodeBusy || _saving) return;
-    final res = await BarcodeScannerScreen.pushForResult(context);
+    // Code only: the lookup below also covers supplement and medicine databases.
+    final res = await BarcodeScannerScreen.pushForResult(
+      context,
+      pickCodeOnly: true,
+    );
     if (res == null || !mounted) return;
     final code = (res['barcode'] ?? '').toString().trim();
     if (code.isEmpty) return;
@@ -2422,7 +2426,11 @@ class _MedicationDialogState extends State<_MedicationDialog> {
 
   Future<void> _scanBarcodeAndFill() async {
     if (_barcodeBusy || _saving) return;
-    final res = await BarcodeScannerScreen.pushForResult(context);
+    // Code only: the lookup below also covers supplement and medicine databases.
+    final res = await BarcodeScannerScreen.pushForResult(
+      context,
+      pickCodeOnly: true,
+    );
     if (res == null || !mounted) return;
     final code = (res['barcode'] ?? '').toString().trim();
     if (code.isEmpty) return;

@@ -859,4 +859,160 @@ class AppLocalizationsEn extends AppLocalizations {
   String failedFeelList(String details) {
     return 'Could not load tags: $details';
   }
+
+  @override
+  String get scanTitle => 'SCAN CODE';
+
+  @override
+  String get scanHint =>
+      'Point the camera at a barcode or QR code, or pick a photo of it.';
+
+  @override
+  String get scanTorch => 'Torch';
+
+  @override
+  String get scanFlipCamera => 'Switch camera';
+
+  @override
+  String get scanFromPhoto => 'Read code from a photo';
+
+  @override
+  String get scanFetching => 'Looking up the product…';
+
+  @override
+  String get scanNoCodeInPhoto => 'No product code found in this photo.';
+
+  @override
+  String get scanNoProductNumber =>
+      'This code has no product number. Try the barcode on the pack.';
+
+  @override
+  String get scanCameraError => 'Camera error. Try again.';
+
+  @override
+  String get scanLookupFailed =>
+      'The product could not be looked up. Check your connection.';
+
+  @override
+  String get scanProductNotFound =>
+      'Product not found. Please enter it manually.';
+
+  @override
+  String get photoFromCamera => 'TAKE PHOTO';
+
+  @override
+  String get photoFromGallery => 'GALLERY';
+
+  @override
+  String get photoPrivacyNote =>
+      'The photo is sent to Anthropic for recognition. The app does not store it.';
+
+  @override
+  String get mealPhotoButton => 'RECOGNIZE FROM PHOTO';
+
+  @override
+  String get mealPhotoTitle => 'FOOD FROM PHOTO';
+
+  @override
+  String get mealPhotoHint =>
+      'Photograph the dish from above. For a better weight estimate, lay your hand or a ruler next to the food.';
+
+  @override
+  String get mealPhotoWorking => 'Analyzing the photo…';
+
+  @override
+  String get mealPhotoNoFood =>
+      'No food was recognized. Try a closer, brighter photo.';
+
+  @override
+  String get mealPhotoScaleRuler =>
+      'Weights estimated by the ruler. Check them before saving.';
+
+  @override
+  String get mealPhotoScaleHand =>
+      'Weights estimated by your hand. Check them before saving.';
+
+  @override
+  String get mealPhotoScaleTableware =>
+      'Weights estimated by the tableware. Check them before saving.';
+
+  @override
+  String get mealPhotoScaleNone =>
+      'Nothing in the photo shows the scale, so the weights are rough. Check them before saving.';
+
+  @override
+  String mealPhotoItemDetails(String kcal, String min, String max) {
+    return '$kcal kcal · estimate $min–$max g';
+  }
+
+  @override
+  String mealPhotoTotal(String kcal) {
+    return 'TOTAL: $kcal kcal';
+  }
+
+  @override
+  String get mealPhotoLogEaten => 'LOG AS EATEN';
+
+  @override
+  String get mealPhotoLogPlan => 'ADD TO PLAN';
+
+  @override
+  String get mealPhotoErrNotConfigured =>
+      'Photo recognition is not switched on for this app yet.';
+
+  @override
+  String get mealPhotoErrDailyLimit =>
+      'You have reached today\'s photo limit. Try again tomorrow.';
+
+  @override
+  String get mealPhotoErrSignIn => 'Sign in again to use photo recognition.';
+
+  @override
+  String get mealPhotoErrNoRuler =>
+      'The hand or the ruler scale could not be read. Lay the hand flat beside the ruler, without covering the numbers.';
+
+  @override
+  String get mealPhotoErrBusy =>
+      'Recognition is busy right now. Try again in a minute.';
+
+  @override
+  String get mealPhotoErrFailed =>
+      'The photo could not be analyzed. Check your connection and try again.';
+
+  @override
+  String get handCalibrateOptional => 'SET UP HAND SCALE (OPTIONAL)';
+
+  @override
+  String get handCalibrated => 'HAND SCALE IS SET';
+
+  @override
+  String get handTitle => 'HAND SCALE';
+
+  @override
+  String get handHint =>
+      'Lay your hand flat beside a centimetre ruler and photograph both from above, with the whole hand in the frame. Do this once; after that your hand in a meal photo shows the size of the food.';
+
+  @override
+  String get handCheckValues =>
+      'Check the measurements and correct them if needed. Empty fields are not used.';
+
+  @override
+  String get handMiddleLength => 'Middle finger, length';
+
+  @override
+  String get handIndexLength => 'Index finger, length';
+
+  @override
+  String get handIndexWidth => 'Index finger, width at the middle joint';
+
+  @override
+  String get handThumbNail => 'Thumb nail, width';
+
+  @override
+  String get handKnuckles => 'Width across the knuckles, without the thumb';
+
+  @override
+  String handValueOutOfRange(String field, String min, String max) {
+    return '$field: enter $min to $max cm, or leave it empty.';
+  }
 }

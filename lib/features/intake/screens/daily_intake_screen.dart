@@ -1907,7 +1907,11 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
 
   Future<void> _scanBarcode() async {
     if (_barcodeBusy) return;
-    final res = await BarcodeScannerScreen.pushForResult(context);
+    // Code only: own library first, then the lookup below.
+    final res = await BarcodeScannerScreen.pushForResult(
+      context,
+      pickCodeOnly: true,
+    );
     if (res == null || !mounted) return;
     final code = (res['barcode'] ?? '').toString().trim();
     if (code.isEmpty) return;

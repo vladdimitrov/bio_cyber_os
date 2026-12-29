@@ -1,0 +1,494 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'package:bio_cyber_os/l10n/app_localizations.dart';
+import 'package:bio_cyber_os/l10n/context_l10n.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../services/meal_photo_service.dart';
+
+const _bg = Color(0xFF050510);
+const _cyan = Color(0xFF00F3FF);
+const _dim = Color(0xFF88CCFF);
+
+/// What the user confirmed: foods with final weights, eaten now or planned.
+typedef MealPhotoResult = ({List<MealItem> items, bool eaten});
+
+String mealPhotoErrorText(AppLocalizations l, Object e) {
+  final error = e is MealPhotoException ? e.error : MealPhotoError.failed;
+  return switch (error) {
+    MealPhotoError.notConfigured => l.mealPhotoErrNotConfigured,
+    MealPhotoError.dailyLimit => l.mealPhotoErrDailyLimit,
+    MealPhotoError.signIn => l.mealPhotoErrSignIn,
+    MealPhotoError.noRuler => l.mealPhotoErrNoRuler,
+    MealPhotoError.busy => l.mealPhotoErrBusy,
+    MealPhotoError.failed => l.mealPhotoErrFailed,
+  };
+}
+
+double? _parse(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
+String _fmt(double v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+
+TextStyle _mono(Color c, double size, {bool bold = false}) => TextStyle(
+  color: c,
+  fontFamily: 'monospace',
+  fontSize: size,
+  height: 1.35,
+  fontWeight: bold ? FontWeight.w800 : null,
+);
+
+InputDecoration _box(String label, {String? suffix}) => InputDecoration(
+  labelText: label,
+  suffixText: suffix,
+  isDense: true,
+  labelStyle: _mono(_dim, 12),
+  enabledBorder: const OutlineInputBorder(
+    borderRadius: BorderRadius.zero,
+    borderSide: BorderSide(color: _cyan),
+  ),
+  focusedBorder: const OutlineInputBorder(
+    borderRadius: BorderRadius.zero,
+    borderSide: BorderSide(color: _cyan, width: 1.5),
+  ),
+);
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton(this.label, this.icon, this.onPressed, {this.color = _cyan});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onPressed,
+    icon: Icon(icon, size: 18),
+    label: Text(label, textAlign: TextAlign.center),
+    style: OutlinedButton.styleFrom(
+      foregroundColor: color,
+      side: BorderSide(color: onPressed == null ? Colors.white24 : color),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+      textStyle: _mono(color, 12, bold: true),
+    ),
+  );
+}
+
+/// Shared photo handling of the two screens below.
+mixin _PhotoTask<T extends StatefulWidget> on State<T> {
+  final _picker = ImagePicker();
+  Uint8List? photo;
+  bool busy = false;
+  String? error;
+
+  Future<void> takePhoto(
+    ImageSource source,
+    double maxSide,
+    Future<void> Function(Uint8List bytes) analyze,
+  ) async {
+    final l = context.l10n;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: maxSide,
+        maxHeight: maxSide,
+        imageQuality: 88,
+        requestFullMetadata: false,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() => photo = bytes);
+      await analyze(bytes);
+    } catch (e) {
+      debugPrint('Photo analysis failed: $e');
+      if (mounted) setState(() => error = mealPhotoErrorText(l, e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Widget photoArea() => AspectRatio(
+    aspectRatio: 4 / 3,
+    child: DecoratedBox(
+      decoration: BoxDecoration(border: Border.all(color: _cyan)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (photo != null) Image.memory(photo!, fit: BoxFit.contain),
+          if (busy)
+            ColoredBox(
+              color: const Color(0x99050510),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const CircularProgressIndicator(color: AppColors.cyberGold),
+                  const SizedBox(height: 12),
+                  Text(context.l10n.mealPhotoWorking, style: _mono(_cyan, 12)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Widget sourceButtons(void Function(ImageSource) onPick) => Row(
+    children: [
+      Expanded(
+        child: _ActionButton(
+          context.l10n.photoFromCamera,
+          Icons.photo_camera,
+          busy ? null : () => onPick(ImageSource.camera),
+          color: AppColors.cyberGold,
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: _ActionButton(
+          context.l10n.photoFromGallery,
+          Icons.photo_library,
+          busy ? null : () => onPick(ImageSource.gallery),
+        ),
+      ),
+    ],
+  );
+
+  Widget errorText() => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Text(error!, style: _mono(Colors.redAccent, 13)),
+  );
+}
+
+class MealPhotoScreen extends StatefulWidget {
+  const MealPhotoScreen({super.key, required this.canLogAsEaten});
+
+  /// False for a future day, where food can only be planned.
+  final bool canLogAsEaten;
+
+  @override
+  State<MealPhotoScreen> createState() => _MealPhotoScreenState();
+}
+
+class _EditableItem {
+  _EditableItem(this.item)
+    : grams = TextEditingController(text: _fmt(item.grams.roundToDouble()));
+
+  final MealItem item;
+  final TextEditingController grams;
+  bool selected = true;
+
+  double get weight => _parse(grams.text) ?? 0;
+}
+
+class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
+  HandSize? _hand;
+  List<_EditableItem>? _items;
+  String _scale = 'none';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHand();
+  }
+
+  @override
+  void dispose() {
+    _clearItems();
+    super.dispose();
+  }
+
+  void _clearItems() {
+    for (final i in _items ?? const <_EditableItem>[]) {
+      i.grams.dispose();
+    }
+    _items = null;
+  }
+
+  Future<void> _loadHand() async {
+    final hand = await MealPhotoService.loadHand();
+    if (mounted) setState(() => _hand = hand);
+  }
+
+  Future<void> _calibrate() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => HandCalibrationScreen(initial: _hand)),
+    );
+    await _loadHand();
+  }
+
+  Future<void> _pick(ImageSource source) {
+    final locale = Localizations.localeOf(context).languageCode;
+    return takePhoto(source, 1600, (bytes) async {
+      setState(_clearItems);
+      final res = await MealPhotoService.analyzeMeal(
+        bytes,
+        locale: locale,
+        hand: _hand,
+      );
+      if (!mounted) return;
+      setState(() {
+        _items = res.items.map(_EditableItem.new).toList();
+        _scale = res.scaleReference;
+      });
+    });
+  }
+
+  void _finish(bool eaten) {
+    final chosen = [
+      for (final i in _items!)
+        if (i.selected && i.weight > 0) i.item.withGrams(i.weight),
+    ];
+    Navigator.of(context).pop<MealPhotoResult>((items: chosen, eaten: eaten));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final items = _items;
+    final chosen =
+        items?.where((i) => i.selected && i.weight > 0).toList() ?? const [];
+    final kcal = chosen.fold<double>(
+      0,
+      (sum, i) => sum + i.item.kcal * i.weight / 100,
+    );
+
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(title: Text(l.mealPhotoTitle)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (photo == null && !busy)
+              Text(l.mealPhotoHint, style: _mono(_cyan, 13))
+            else
+              photoArea(),
+            const SizedBox(height: 14),
+            sourceButtons(_pick),
+            const SizedBox(height: 10),
+            _ActionButton(
+              _hand == null ? l.handCalibrateOptional : l.handCalibrated,
+              _hand == null ? Icons.straighten : Icons.check,
+              busy ? null : _calibrate,
+              color: _dim,
+            ),
+            if (error != null) errorText(),
+            if (items != null && items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(l.mealPhotoNoFood, style: _mono(_cyan, 13)),
+              ),
+            if (items != null && items.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(switch (_scale) {
+                'ruler' => l.mealPhotoScaleRuler,
+                'hand' => l.mealPhotoScaleHand,
+                'tableware' => l.mealPhotoScaleTableware,
+                _ => l.mealPhotoScaleNone,
+              }, style: _mono(_dim, 12)),
+              const SizedBox(height: 8),
+              for (final i in items) _itemTile(l, i),
+              const SizedBox(height: 8),
+              Text(
+                l.mealPhotoTotal(kcal.round().toString()),
+                style: _mono(AppColors.cyberGold, 15, bold: true),
+              ),
+              const SizedBox(height: 12),
+              if (widget.canLogAsEaten) ...[
+                _ActionButton(
+                  l.mealPhotoLogEaten,
+                  Icons.check,
+                  busy || chosen.isEmpty ? null : () => _finish(true),
+                  color: AppColors.cyberGold,
+                ),
+                const SizedBox(height: 10),
+              ],
+              _ActionButton(
+                l.mealPhotoLogPlan,
+                Icons.event,
+                busy || chosen.isEmpty ? null : () => _finish(false),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Text(l.photoPrivacyNote, style: _mono(Colors.white54, 11)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _itemTile(AppLocalizations l, _EditableItem i) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      children: [
+        Checkbox(
+          value: i.selected,
+          activeColor: _cyan,
+          checkColor: Colors.black,
+          onChanged: (v) => setState(() => i.selected = v ?? false),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(i.item.name, style: _mono(_cyan, 14, bold: true)),
+              Text(
+                l.mealPhotoItemDetails(
+                  (i.item.kcal * i.weight / 100).round().toString(),
+                  i.item.gramsMin.round().toString(),
+                  i.item.gramsMax.round().toString(),
+                ),
+                style: _mono(_dim, 11),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 92,
+          child: TextField(
+            controller: i.grams,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: _mono(_cyan, 15),
+            decoration: _box('', suffix: 'g'),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Optional: a photo of the hand beside a ruler, so later photos have a scale.
+class HandCalibrationScreen extends StatefulWidget {
+  const HandCalibrationScreen({super.key, this.initial});
+
+  final HandSize? initial;
+
+  @override
+  State<HandCalibrationScreen> createState() => _HandCalibrationScreenState();
+}
+
+class _HandCalibrationScreenState extends State<HandCalibrationScreen>
+    with _PhotoTask {
+  late final Map<String, TextEditingController> _fields = {
+    for (final k in HandSize.keys) k: TextEditingController(),
+  };
+  late bool _showFields = widget.initial != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initial != null) _fill(widget.initial!);
+  }
+
+  @override
+  void dispose() {
+    for (final c in _fields.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fill(HandSize hand) {
+    for (final k in HandSize.keys) {
+      final v = hand.values[k];
+      _fields[k]!.text = v == null ? '' : _fmt(v);
+    }
+  }
+
+  Future<void> _pick(ImageSource source) =>
+      takePhoto(source, 2400, (bytes) async {
+        final hand = await MealPhotoService.measureHand(bytes);
+        if (!mounted) return;
+        setState(() {
+          _fill(hand);
+          _showFields = true;
+        });
+      });
+
+  Future<void> _save() async {
+    final l = context.l10n;
+    final values = <String, dynamic>{};
+    for (final MapEntry(:key, value: field) in _fields.entries) {
+      if (field.text.trim().isEmpty) continue;
+      final v = _parse(field.text);
+      if (v == null || !HandSize.isValid(key, v)) {
+        final (min, max) = HandSize.limits[key]!;
+        setState(
+          () => error = l.handValueOutOfRange(_label(l, key), _fmt(min), _fmt(max)),
+        );
+        return;
+      }
+      values[key] = v;
+    }
+    await MealPhotoService.saveHand(HandSize.fromJson(values));
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  String _label(AppLocalizations l, String key) => switch (key) {
+    'middle_finger_length_cm' => l.handMiddleLength,
+    'index_finger_length_cm' => l.handIndexLength,
+    'index_finger_width_cm' => l.handIndexWidth,
+    'thumb_nail_width_cm' => l.handThumbNail,
+    _ => l.handKnuckles,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Scaffold(
+      backgroundColor: _bg,
+      appBar: AppBar(title: Text(l.handTitle)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(l.handHint, style: _mono(_cyan, 13)),
+            const SizedBox(height: 14),
+            if (photo != null || busy) ...[
+              photoArea(),
+              const SizedBox(height: 14),
+            ],
+            sourceButtons(_pick),
+            if (error != null) errorText(),
+            if (_showFields) ...[
+              const SizedBox(height: 18),
+              Text(l.handCheckValues, style: _mono(_dim, 12)),
+              for (final k in HandSize.keys)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: TextField(
+                    controller: _fields[k],
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: _mono(_cyan, 15),
+                    decoration: _box(_label(l, k), suffix: 'cm'),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              _ActionButton(
+                l.save,
+                Icons.check,
+                busy ? null : _save,
+                color: AppColors.cyberGold,
+              ),
+            ],
+            const SizedBox(height: 18),
+            Text(l.photoPrivacyNote, style: _mono(Colors.white54, 11)),
+          ],
+        ),
+      ),
+    );
+  }
+}

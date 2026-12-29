@@ -425,5 +425,68 @@
     "placeholders": {
       "details": {"type": "String"}
     }
+  },
+  "scanTitle": "SCAN CODE",
+  "scanHint": "Point the camera at a barcode or QR code, or pick a photo of it.",
+  "scanTorch": "Torch",
+  "scanFlipCamera": "Switch camera",
+  "scanFromPhoto": "Read code from a photo",
+  "scanFetching": "Looking up the product…",
+  "scanNoCodeInPhoto": "No product code found in this photo.",
+  "scanNoProductNumber": "This code has no product number. Try the barcode on the pack.",
+  "scanCameraError": "Camera error. Try again.",
+  "scanLookupFailed": "The product could not be looked up. Check your connection.",
+  "scanProductNotFound": "Product not found. Please enter it manually.",
+  "photoFromCamera": "TAKE PHOTO",
+  "photoFromGallery": "GALLERY",
+  "photoPrivacyNote": "The photo is sent to Anthropic for recognition. The app does not store it.",
+  "mealPhotoButton": "RECOGNIZE FROM PHOTO",
+  "mealPhotoTitle": "FOOD FROM PHOTO",
+  "mealPhotoHint": "Photograph the dish from above. For a better weight estimate, lay your hand or a ruler next to the food.",
+  "mealPhotoWorking": "Analyzing the photo…",
+  "mealPhotoNoFood": "No food was recognized. Try a closer, brighter photo.",
+  "mealPhotoScaleRuler": "Weights estimated by the ruler. Check them before saving.",
+  "mealPhotoScaleHand": "Weights estimated by your hand. Check them before saving.",
+  "mealPhotoScaleTableware": "Weights estimated by the tableware. Check them before saving.",
+  "mealPhotoScaleNone": "Nothing in the photo shows the scale, so the weights are rough. Check them before saving.",
+  "mealPhotoItemDetails": "{kcal} kcal · estimate {min}–{max} g",
+  "@mealPhotoItemDetails": {
+    "placeholders": {
+      "kcal": {"type": "String"},
+      "min": {"type": "String"},
+      "max": {"type": "String"}
+    }
+  },
+  "mealPhotoTotal": "TOTAL: {kcal} kcal",
+  "@mealPhotoTotal": {
+    "placeholders": {
+      "kcal": {"type": "String"}
+    }
+  },
+  "mealPhotoLogEaten": "LOG AS EATEN",
+  "mealPhotoLogPlan": "ADD TO PLAN",
+  "mealPhotoErrNotConfigured": "Photo recognition is not switched on for this app yet.",
+  "mealPhotoErrDailyLimit": "You have reached today's photo limit. Try again tomorrow.",
+  "mealPhotoErrSignIn": "Sign in again to use photo recognition.",
+  "mealPhotoErrNoRuler": "The hand or the ruler scale could not be read. Lay the hand flat beside the ruler, without covering the numbers.",
+  "mealPhotoErrBusy": "Recognition is busy right now. Try again in a minute.",
+  "mealPhotoErrFailed": "The photo could not be analyzed. Check your connection and try again.",
+  "handCalibrateOptional": "SET UP HAND SCALE (OPTIONAL)",
+  "handCalibrated": "HAND SCALE IS SET",
+  "handTitle": "HAND SCALE",
+  "handHint": "Lay your hand flat beside a centimetre ruler and photograph both from above, with the whole hand in the frame. Do this once; after that your hand in a meal photo shows the size of the food.",
+  "handCheckValues": "Check the measurements and correct them if needed. Empty fields are not used.",
+  "handMiddleLength": "Middle finger, length",
+  "handIndexLength": "Index finger, length",
+  "handIndexWidth": "Index finger, width at the middle joint",
+  "handThumbNail": "Thumb nail, width",
+  "handKnuckles": "Width across the knuckles, without the thumb",
+  "handValueOutOfRange": "{field}: enter {min} to {max} cm, or leave it empty.",
+  "@handValueOutOfRange": {
+    "placeholders": {
+      "field": {"type": "String"},
+      "min": {"type": "String"},
+      "max": {"type": "String"}
+    }
   }
 }

@@ -288,5 +288,68 @@
     "placeholders": {
       "details": {"type": "String"}
     }
+  },
+  "scanTitle": "СКАНИРАНЕ НА КОД",
+  "scanHint": "Насочете камерата към баркод или QR код, или изберете негова снимка.",
+  "scanTorch": "Светкавица",
+  "scanFlipCamera": "Смяна на камерата",
+  "scanFromPhoto": "Прочети код от снимка",
+  "scanFetching": "Търся продукта…",
+  "scanNoCodeInPhoto": "В снимката не е открит продуктов код.",
+  "scanNoProductNumber": "Този код не съдържа продуктов номер. Опитайте с баркода на опаковката.",
+  "scanCameraError": "Грешка с камерата. Опитайте отново.",
+  "scanLookupFailed": "Продуктът не можа да бъде проверен. Проверете връзката.",
+  "scanProductNotFound": "Продуктът не е намерен. Въведете го ръчно.",
+  "photoFromCamera": "СНИМАЙ",
+  "photoFromGallery": "ГАЛЕРИЯ",
+  "photoPrivacyNote": "Снимката се изпраща до Anthropic за разпознаване. Приложението не я пази.",
+  "mealPhotoButton": "РАЗПОЗНАЙ ПО СНИМКА",
+  "mealPhotoTitle": "ХРАНА ПО СНИМКА",
+  "mealPhotoHint": "Снимайте ястието отгоре. За по-точен грамаж сложете ръката си или линийка до храната.",
+  "mealPhotoWorking": "Анализирам снимката…",
+  "mealPhotoNoFood": "Не е разпозната храна. Опитайте с по-близка и по-светла снимка.",
+  "mealPhotoScaleRuler": "Грамажът е преценен по линийката. Проверете го преди запис.",
+  "mealPhotoScaleHand": "Грамажът е преценен по ръката. Проверете го преди запис.",
+  "mealPhotoScaleTableware": "Грамажът е преценен по съдовете. Проверете го преди запис.",
+  "mealPhotoScaleNone": "В снимката няма ориентир за мащаб, затова грамажът е груб. Проверете го преди запис.",
+  "mealPhotoItemDetails": "{kcal} kcal · преценка {min}–{max} g",
+  "@mealPhotoItemDetails": {
+    "placeholders": {
+      "kcal": {"type": "String"},
+      "min": {"type": "String"},
+      "max": {"type": "String"}
+    }
+  },
+  "mealPhotoTotal": "ОБЩО: {kcal} kcal",
+  "@mealPhotoTotal": {
+    "placeholders": {
+      "kcal": {"type": "String"}
+    }
+  },
+  "mealPhotoLogEaten": "ЗАПИШИ КАТО ИЗЯДЕНО",
+  "mealPhotoLogPlan": "ДОБАВИ В ПЛАНА",
+  "mealPhotoErrNotConfigured": "Разпознаването по снимка още не е включено за приложението.",
+  "mealPhotoErrDailyLimit": "Достигнахте дневния лимит за снимки. Опитайте утре.",
+  "mealPhotoErrSignIn": "Влезте отново, за да ползвате разпознаването.",
+  "mealPhotoErrNoRuler": "Ръката или скалата на линийката не се четат. Поставете ръката легнала до линийката, без да закривате цифрите.",
+  "mealPhotoErrBusy": "Разпознаването е заето в момента. Опитайте след минута.",
+  "mealPhotoErrFailed": "Снимката не можа да бъде анализирана. Проверете връзката и опитайте отново.",
+  "handCalibrateOptional": "НАСТРОЙ МАЩАБ ПО РЪКАТА (ПО ЖЕЛАНИЕ)",
+  "handCalibrated": "МАЩАБЪТ ПО РЪКАТА Е НАСТРОЕН",
+  "handTitle": "МАЩАБ ПО РЪКАТА",
+  "handHint": "Поставете ръката си легнала до линийка в сантиметри и снимайте отгоре, с цялата ръка в кадъра. Прави се веднъж. След това ръката ви до ястието показва колко голяма е храната.",
+  "handCheckValues": "Проверете размерите и ги поправете при нужда. Празните полета не се ползват.",
+  "handMiddleLength": "Среден пръст, дължина",
+  "handIndexLength": "Показалец, дължина",
+  "handIndexWidth": "Показалец, ширина при средната става",
+  "handThumbNail": "Нокът на палеца, ширина",
+  "handKnuckles": "Ширина при кокалчетата, без палеца",
+  "handValueOutOfRange": "{field}: въведете от {min} до {max} cm или оставете празно.",
+  "@handValueOutOfRange": {
+    "placeholders": {
+      "field": {"type": "String"},
+      "min": {"type": "String"},
+      "max": {"type": "String"}
+    }
   }
 }

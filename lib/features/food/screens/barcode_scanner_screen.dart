@@ -1,10 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+
+import 'package:bio_cyber_os/l10n/context_l10n.dart';
 
 import '../../../core/services/barcode_scanner_session_coordinator.dart';
 import '../../../core/services/open_food_facts_service.dart';
+import '../../../core/services/product_code.dart';
 import '../../../core/theme/app_colors.dart';
 
 class BarcodeScannerScreen extends StatefulWidget {
@@ -43,6 +47,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
 
   bool _busy = false;
   String? _status;
+  bool _statusIsError = false;
 
   late final AnimationController _scanLineCtrl;
 
@@ -92,10 +97,47 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     super.dispose();
   }
 
-  Future<void> _handleCode(String raw) async {
+  /// Handles whatever codes the camera or a photo contained. [ifNone] is shown
+  /// when there was no code at all.
+  Future<void> _handleRawCodes(BarcodeCapture? capture, {String? ifNone}) async {
+    final raws = capture?.barcodes.map((b) => b.rawValue).toList() ?? const [];
+    final code = firstProductCode(raws);
+    if (code != null) return _handleCode(code);
+    final message = raws.isEmpty ? ifNone : context.l10n.scanNoProductNumber;
+    if (message == null || message == _status) return;
+    setState(() {
+      _status = message;
+      _statusIsError = true;
+    });
+  }
+
+  Future<void> _readFromPhoto() async {
     if (_busy) return;
-    final code = raw.trim();
-    if (code.isEmpty) return;
+    final l10n = context.l10n;
+    setState(() {
+      _busy = true;
+      _status = null;
+    });
+    BarcodeCapture? capture;
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        requestFullMetadata: false,
+      );
+      if (file == null) return;
+      capture = await _scannerController.analyzeImage(file.path);
+    } catch (e) {
+      debugPrint('Reading a code from a photo failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    await _handleRawCodes(capture, ifNone: l10n.scanNoCodeInPhoto);
+  }
+
+  Future<void> _handleCode(String code) async {
+    if (_busy) return;
+    final l10n = context.l10n;
 
     if (widget.pickCodeOnly) {
       setState(() => _busy = true);
@@ -113,7 +155,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
 
     setState(() {
       _busy = true;
-      _status = 'Fetching product…';
+      _status = l10n.scanFetching;
+      _statusIsError = false;
     });
 
     try {
@@ -125,7 +168,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _status = 'Camera error — try again.';
+        _status = l10n.scanCameraError;
+        _statusIsError = true;
       });
       return;
     }
@@ -136,7 +180,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       if (data == null) {
         setState(() {
           _busy = false;
-          _status = 'Product not found. Please enter manually.';
+          _status = l10n.scanProductNotFound;
+          _statusIsError = true;
         });
         try {
           await _scannerController.start();
@@ -238,7 +283,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _status = 'Lookup failed: $e';
+        _status = l10n.scanLookupFailed;
+        _statusIsError = true;
       });
       try {
         await _scannerController.start();
@@ -253,10 +299,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
   Future<void> _onDetectSafe(BarcodeCapture capture) async {
     if (_busy) return;
     try {
-      final barcodes = capture.barcodes;
-      if (barcodes.isEmpty) return;
-      final raw = barcodes.first.rawValue ?? '';
-      await _handleCode(raw);
+      await _handleRawCodes(capture);
     } catch (e, _) {
       if (_isBufferQueueIssue(e)) {
         await _recoverFromBufferIssue();
@@ -281,18 +324,24 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       backgroundColor: bg,
       appBar: AppBar(
         title: Text(
-          widget.pickCodeOnly ? 'SCAN TO FILTER' : 'SCAN BARCODE',
+          context.l10n.scanTitle,
           style: const TextStyle(fontFamily: 'monospace', letterSpacing: 1.1),
         ),
         actions: [
           IconButton(
-            tooltip: 'Torch',
+            tooltip: context.l10n.scanFromPhoto,
+            onPressed: _busy ? null : _readFromPhoto,
+            icon: const Icon(Icons.photo_library),
+            color: cyan,
+          ),
+          IconButton(
+            tooltip: context.l10n.scanTorch,
             onPressed: _busy ? null : () => _scannerController.toggleTorch(),
             icon: const Icon(Icons.flash_on),
             color: gold,
           ),
           IconButton(
-            tooltip: 'Flip',
+            tooltip: context.l10n.scanFlipCamera,
             onPressed: _busy ? null : () => _scannerController.switchCamera(),
             icon: const Icon(Icons.cameraswitch),
             color: cyan,
@@ -380,14 +429,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      _status ??
-                          (widget.pickCodeOnly
-                              ? 'Scan a barcode to filter your ingredients list.'
-                              : 'Point the camera at a barcode.\nWe will auto-fill macros per 100g.'),
+                      _status ?? context.l10n.scanHint,
                       style: TextStyle(
-                        color: (_status?.contains('not found') ?? false)
-                            ? ruby
-                            : cyan,
+                        color: _status != null && _statusIsError ? ruby : cyan,
                         fontFamily: 'monospace',
                         fontSize: 12,
                         height: 1.35,
