@@ -3,6 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../food/screens/barcode_scanner_screen.dart';
+
 class AddFoodScreen extends StatefulWidget {
   const AddFoodScreen({super.key});
 
@@ -41,9 +44,19 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
     final form = _formKey.currentState;
     if (form == null || !form.validate()) return;
 
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in required to save food items.')),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
     try {
       await _client.from('food_items').insert({
+        'user_id': uid,
         'name': _nameController.text.trim(),
         'is_recipe': false,
         'calories': _parseInt(_caloriesController.text),
@@ -66,6 +79,43 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _scanBarcodeAndFill() async {
+    final data = await BarcodeScannerScreen.pushForResult(context);
+    if (data == null || !mounted) return;
+
+    final name = (data['name'] ?? '').toString().trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Product not found. Please enter manually.')),
+      );
+      return;
+    }
+
+    String fmtNum(dynamic v) {
+      if (v == null) return '';
+      if (v is num) {
+        final d = v.toDouble();
+        return d == d.roundToDouble() ? d.toInt().toString() : d.toStringAsFixed(1);
+      }
+      final d = double.tryParse(v.toString());
+      if (d == null) return '';
+      return d == d.roundToDouble() ? d.toInt().toString() : d.toStringAsFixed(1);
+    }
+
+    setState(() {
+      _nameController.text = name;
+      _caloriesController.text = fmtNum(data['calories']);
+      _proteinController.text = fmtNum(data['proteins']);
+      _carbsController.text = fmtNum(data['carbs']);
+      _fatsController.text = fmtNum(data['fats']);
+      // Fiber is not provided by the task; keep as-is.
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Auto-filled from barcode (per 100g).')),
+    );
   }
 
   InputDecoration _decoration(String label) {
@@ -98,7 +148,14 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       controller: _nameController,
                       textInputAction: TextInputAction.next,
                       style: const TextStyle(fontFamily: 'monospace'),
-                      decoration: _decoration('Name'),
+                      decoration: _decoration('Name').copyWith(
+                        suffixIcon: IconButton(
+                          tooltip: 'Scan barcode',
+                          onPressed: _saving ? null : _scanBarcodeAndFill,
+                          icon: const Icon(Icons.qr_code_scanner),
+                        ),
+                        suffixIconColor: AppColors.cyberGold,
+                      ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) return 'Required';
                         return null;

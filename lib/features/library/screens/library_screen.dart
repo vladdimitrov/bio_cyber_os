@@ -1,12 +1,502 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/macro_display.dart';
+import '../../../core/supabase_error_message.dart';
 import '../../../core/models/ingredient.dart';
 import '../../../core/models/supplement.dart';
+import '../../../core/services/global_barcode_lookup_service.dart';
+import '../../../core/services/stack_keyword_scanner.dart';
+import '../../../core/widgets/bio_cyber_search_bar.dart';
 import '../../../core/widgets/diet_indicator_badges.dart';
+import '../../food/screens/barcode_scanner_screen.dart';
+
+List<Map<String, dynamic>> _filterLibraryRowsByName(
+  List<Map<String, dynamic>> rows,
+  String query,
+) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return List<Map<String, dynamic>>.from(rows);
+  return rows
+      .where((r) => (r['name'] ?? '').toString().toLowerCase().contains(q))
+      .toList(growable: false);
+}
+
+/// Name substring or barcode / GTIN match (normalized lowercase).
+List<Map<String, dynamic>> _filterRowsByNameAndBarcode(
+  List<Map<String, dynamic>> rows,
+  String query,
+) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return List<Map<String, dynamic>>.from(rows);
+  return rows.where((r) {
+    final name = (r['name'] ?? '').toString().toLowerCase();
+    final bc = (r['barcode'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\s'), '');
+    final qq = q.replaceAll(RegExp(r'\s'), '');
+    if (qq.isEmpty) return true;
+    return name.contains(q) || bc.contains(qq) || bc == qq;
+  }).toList(growable: false);
+}
+
+List<Map<String, dynamic>> _filterIngredientRows(
+  List<Map<String, dynamic>> rows,
+  String query,
+) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return List<Map<String, dynamic>>.from(rows);
+  return rows.where((r) {
+    final name = (r['name'] ?? '').toString().toLowerCase();
+    final bc = (r['barcode'] ?? '').toString().toLowerCase();
+    return name.contains(q) || bc.contains(q);
+  }).toList(growable: false);
+}
+
+List<Map<String, dynamic>> _filterSupplementRows(
+  List<Map<String, dynamic>> rows,
+  String query,
+) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return List<Map<String, dynamic>>.from(rows);
+  return rows.where((r) {
+    final name = (r['name'] ?? '').toString().toLowerCase();
+    final dosage = (r['daily_dosage'] ?? '').toString().toLowerCase();
+    final unit = (r['unit_type'] ?? '').toString().toLowerCase();
+    final time = (r['scheduled_time'] ?? '').toString().toLowerCase();
+    final bc = (r['barcode'] ?? '').toString().toLowerCase().replaceAll(RegExp(r'\s'), '');
+    final qq = q.replaceAll(RegExp(r'\s'), '');
+    return name.contains(q) ||
+        dosage.contains(q) ||
+        unit.contains(q) ||
+        time.contains(q) ||
+        (qq.isNotEmpty && (bc.contains(qq) || bc == qq));
+  }).toList(growable: false);
+}
+
+enum LibraryBarcodeScanTab { ingredients, supplements, medications }
+
+GlobalBarcodeLibraryTab _mapLibraryTabToGlobal(LibraryBarcodeScanTab tab) {
+  switch (tab) {
+    case LibraryBarcodeScanTab.ingredients:
+      return GlobalBarcodeLibraryTab.ingredients;
+    case LibraryBarcodeScanTab.supplements:
+      return GlobalBarcodeLibraryTab.supplements;
+    case LibraryBarcodeScanTab.medications:
+      return GlobalBarcodeLibraryTab.medications;
+  }
+}
+
+/// Red keyword chips vs green “all clear” when none of the terms appear.
+Widget _buildStackKeywordCompliance(
+  BuildContext context,
+  StackKeywordReport report,
+) {
+  final loc = AppLocalizations.of(context)!;
+  const gold = AppColors.cyberGold;
+  if (report.anyDetected) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          loc.libraryLabelScanTitle,
+          style: const TextStyle(
+            color: gold,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w800,
+            fontSize: 11,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: report.detectedLabels
+              .map(
+                (label) => Chip(
+                  label: Text(
+                    label.toUpperCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  backgroundColor: Colors.red.shade800,
+                  padding: EdgeInsets.zero,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              )
+              .toList(growable: false),
+        ),
+      ],
+    );
+  }
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      border: Border.all(color: const Color(0xFF22C55E), width: 1),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.verified_outlined, color: Color(0xFF22C55E), size: 20),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            loc.libraryNoFlagsMatched,
+            style: const TextStyle(
+              color: Color(0xFF22C55E),
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<bool> _showExternalCatalogImportDialog(
+  BuildContext context, {
+  required GlobalCatalogProduct product,
+  required String barcode,
+}) async {
+  const bg = Color(0xFF050510);
+  const gold = AppColors.cyberGold;
+  const cyan = Color(0xFF00F3FF);
+
+  final scanText = [
+    product.ingredientsSearchText,
+    product.name,
+    if ((product.brand ?? '').trim().isNotEmpty) product.brand!,
+  ].join('\n');
+  final report = scanStackKeywords(scanText);
+  final preview = product.ingredientsSearchText.trim();
+  final previewShort = preview.length > 720 ? '${preview.substring(0, 720)}…' : preview;
+
+  final res = await showDialog<bool>(
+    context: context,
+    builder: (ctx) {
+      return AlertDialog(
+        backgroundColor: bg,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        title: const Text(
+          'EXTERNAL DATABASE HIT',
+          style: TextStyle(
+            color: gold,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+          ),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                product.sourceLabel.toUpperCase(),
+                style: const TextStyle(
+                  color: Color(0xFF88CCFF),
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                product.name,
+                style: const TextStyle(
+                  color: cyan,
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  height: 1.3,
+                ),
+              ),
+              if ((product.brand ?? '').trim().isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Brand: ${product.brand}',
+                  style: const TextStyle(
+                    color: cyan,
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                'Barcode: $barcode',
+                style: const TextStyle(
+                  color: Color(0xFF88CCFF),
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                ),
+              ),
+              if (previewShort.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'LABEL / INGREDIENTS (PREVIEW)',
+                  style: TextStyle(
+                    color: gold,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 10,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SelectableText(
+                  previewShort,
+                  style: const TextStyle(
+                    color: cyan,
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              _buildStackKeywordCompliance(ctx, report),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text(
+              'CANCEL',
+              style: TextStyle(color: Color(0xFF88CCFF), fontFamily: 'monospace'),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              'IMPORT TO MY LIBRARY',
+              style: TextStyle(
+                color: gold,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+  return res == true;
+}
+
+Future<void> _supabaseInsertPreferringOptionalBrandFields(
+  SupabaseClient client,
+  String table,
+  Map<String, dynamic> baseRow, {
+  required String brand,
+  required String ingredientsList,
+}) async {
+  final b = brand.trim();
+  final ing = ingredientsList.trim();
+  if (b.isEmpty && ing.isEmpty) {
+    await client.from(table).insert(baseRow);
+    return;
+  }
+  final extended = Map<String, dynamic>.from(baseRow);
+  if (b.isNotEmpty) extended['brand'] = b;
+  if (ing.isNotEmpty) extended['ingredients_list'] = ing;
+  try {
+    await client.from(table).insert(extended);
+  } catch (_) {
+    await client.from(table).insert(baseRow);
+  }
+}
+
+Future<void> _supabaseUpdatePreferringOptionalBrandFields(
+  SupabaseClient client,
+  String table,
+  Map<String, dynamic> payload,
+  Object id, {
+  required String brand,
+  required String ingredientsList,
+}) async {
+  final b = brand.trim();
+  final ing = ingredientsList.trim();
+  if (b.isEmpty && ing.isEmpty) {
+    await client.from(table).update(payload).eq('id', id);
+    return;
+  }
+  final extended = Map<String, dynamic>.from(payload);
+  if (b.isNotEmpty) extended['brand'] = b;
+  if (ing.isNotEmpty) extended['ingredients_list'] = ing;
+  try {
+    await client.from(table).update(extended).eq('id', id);
+  } catch (_) {
+    await client.from(table).update(payload).eq('id', id);
+  }
+}
+
+enum _BarcodeHitKind { ingredient, supplement, medication }
+
+class _BarcodeTableHit {
+  final _BarcodeHitKind kind;
+  final Map<String, dynamic> row;
+
+  const _BarcodeTableHit(this.kind, this.row);
+}
+
+Future<Map<String, dynamic>?> _selectFirstRowByBarcode(
+  SupabaseClient client,
+  String table,
+  String code,
+) async {
+  if (code.isEmpty) return null;
+  try {
+    final res = await client.from(table).select().eq('barcode', code).limit(1);
+    final list = res as List?;
+    if (list == null || list.isEmpty) return null;
+    return Map<String, dynamic>.from(list.first as Map);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<_BarcodeTableHit?> _lookupBarcodeInLibraryTables(
+  SupabaseClient client,
+  String code,
+) async {
+  final c = code.trim();
+  if (c.isEmpty) return null;
+  final ing = await _selectFirstRowByBarcode(client, 'ingredients', c);
+  if (ing != null) return _BarcodeTableHit(_BarcodeHitKind.ingredient, ing);
+  final sup = await _selectFirstRowByBarcode(client, 'supplements', c);
+  if (sup != null) return _BarcodeTableHit(_BarcodeHitKind.supplement, sup);
+  final med = await _selectFirstRowByBarcode(client, 'medications', c);
+  if (med != null) return _BarcodeTableHit(_BarcodeHitKind.medication, med);
+  return null;
+}
+
+Future<void> _runLibraryBarcodeScanFlow(
+  BuildContext context, {
+  required SupabaseClient client,
+  required LibraryBarcodeScanTab tab,
+  required void Function(bool busy) setLookupBusy,
+  required VoidCallback onReload,
+  required TextEditingController searchController,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+
+  final res = await BarcodeScannerScreen.pushForResult(
+    context,
+    pickCodeOnly: true,
+  );
+  if (!context.mounted || res == null) return;
+  final code = (res['barcode'] ?? '').toString().trim();
+  if (code.isEmpty) return;
+
+  searchController.text = code;
+  searchController.selection = TextSelection.collapsed(offset: code.length);
+  onReload();
+
+  setLookupBusy(true);
+  try {
+    final hit = await _lookupBarcodeInLibraryTables(client, code);
+    if (!context.mounted) return;
+
+    if (hit != null) {
+      switch (hit.kind) {
+        case _BarcodeHitKind.ingredient:
+          await showDialog<bool>(
+            context: context,
+            builder: (_) => _IngredientDialog(existing: hit.row),
+          );
+          break;
+        case _BarcodeHitKind.supplement:
+          await showDialog<bool>(
+            context: context,
+            builder: (_) => _SupplementDialog(existing: hit.row),
+          );
+          break;
+        case _BarcodeHitKind.medication:
+          await showDialog<bool>(
+            context: context,
+            builder: (_) => _MedicationDialog(existing: hit.row),
+          );
+          break;
+      }
+      if (!context.mounted) return;
+      onReload();
+      return;
+    }
+
+    final external = await GlobalBarcodeLookupService.lookupExternal(
+      code,
+      tab: _mapLibraryTabToGlobal(tab),
+    );
+    if (!context.mounted) return;
+
+    if (external != null) {
+      final import = await _showExternalCatalogImportDialog(
+        context,
+        product: external,
+        barcode: code,
+      );
+      if (!context.mounted) return;
+      if (import) {
+        final catalogMap = external.toCatalogMap();
+        switch (tab) {
+          case LibraryBarcodeScanTab.ingredients:
+            await showDialog<bool>(
+              context: context,
+              builder: (_) => _IngredientDialog(
+                prefilledBarcode: code,
+                catalogProduct: catalogMap,
+              ),
+            );
+            break;
+          case LibraryBarcodeScanTab.supplements:
+            await showDialog<bool>(
+              context: context,
+              builder: (_) => _SupplementDialog(
+                initialBarcode: code,
+                catalogProduct: catalogMap,
+              ),
+            );
+            break;
+          case LibraryBarcodeScanTab.medications:
+            await showDialog<bool>(
+              context: context,
+              builder: (_) => _MedicationDialog(
+                initialBarcode: code,
+                catalogProduct: catalogMap,
+              ),
+            );
+            break;
+        }
+        if (context.mounted) onReload();
+      }
+      return;
+    }
+
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Barcode not recognized. Please add this item manually.',
+        ),
+        duration: Duration(seconds: 4),
+      ),
+    );
+    if (context.mounted) onReload();
+  } finally {
+    if (context.mounted) setLookupBusy(false);
+  }
+}
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -24,7 +514,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -55,10 +545,11 @@ class _LibraryScreenState extends State<LibraryScreen>
             fontWeight: FontWeight.w800,
             letterSpacing: 1.0,
           ),
-          tabs: const [
-            Tab(text: 'INGREDIENTS'),
-            Tab(text: 'RECIPES'),
-            Tab(text: 'SUPPLEMENTS'),
+          tabs: [
+            Tab(text: l10n.libraryTabIngredients),
+            Tab(text: l10n.libraryTabRecipes),
+            Tab(text: l10n.navSupps),
+            Tab(text: l10n.navMeds),
           ],
         ),
       ),
@@ -84,10 +575,15 @@ class _LibraryScreenState extends State<LibraryScreen>
                   const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
               builder: (_) => const _RecipeBuilderSheet(),
             );
-          } else {
+          } else if (idx == 2) {
             changed = await showDialog<bool>(
               context: context,
               builder: (_) => const _SupplementDialog(),
+            );
+          } else {
+            changed = await showDialog<bool>(
+              context: context,
+              builder: (_) => const _MedicationDialog(),
             );
           }
           if (changed == true) _reload();
@@ -109,8 +605,275 @@ class _LibraryScreenState extends State<LibraryScreen>
             key: ValueKey('sup-$_reloadTick'),
             onChanged: _reload,
           ),
+          _MedsTab(
+            key: ValueKey('med-$_reloadTick'),
+            onChanged: _reload,
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _MedsTab extends StatefulWidget {
+  final VoidCallback onChanged;
+
+  const _MedsTab({super.key, required this.onChanged});
+
+  @override
+  State<_MedsTab> createState() => _MedsTabState();
+}
+
+class _MedsTabState extends State<_MedsTab> {
+  final _client = Supabase.instance.client;
+  late Future<List<Map<String, dynamic>>> _future;
+  List<Map<String, dynamic>> _rows = const [];
+  final _searchCtrl = TextEditingController();
+  bool _barcodeLookupBusy = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scanBarcodeToFilter() async {
+    await _runLibraryBarcodeScanFlow(
+      context,
+      client: _client,
+      tab: LibraryBarcodeScanTab.medications,
+      setLookupBusy: (b) {
+        if (mounted) setState(() => _barcodeLookupBusy = b);
+      },
+      onReload: () {
+        if (mounted) {
+          setState(() {
+            _future = _load();
+          });
+        }
+        widget.onChanged();
+      },
+      searchController: _searchCtrl,
+    );
+  }
+
+  Widget _ownershipBadge(Object? userId) {
+    const cyan = Color(0xFF00F3FF);
+    final uid = _client.auth.currentUser?.id;
+    final isSystem = userId == null;
+    final isPersonal = !isSystem && uid != null && userId.toString() == uid;
+    final label = isSystem ? 'SYSTEM' : (isPersonal ? 'PERSONAL' : 'SHARED');
+    final color = isSystem
+        ? const Color(0xFF757575)
+        : (isPersonal ? cyan : const Color(0xFF88CCFF));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: color, width: 1),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontFamily: 'monospace',
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final data = await _client.from('medications').select().order('name');
+    return (data as List).cast<Map<String, dynamic>>();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<void> _refresh() async {
+    final data = await _load();
+    if (!mounted) return;
+    setState(() {
+      _rows = data;
+      _future = Future.value(data);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const cyan = Color(0xFF00F3FF);
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snap) {
+        Widget body;
+        if (!snap.hasData) {
+          if (snap.hasError) {
+            body = Padding(
+              padding: const EdgeInsets.all(16),
+              child: SelectableText(
+                snap.error.toString(),
+                style: const TextStyle(color: cyan),
+              ),
+            );
+          } else {
+            body = const Center(child: CircularProgressIndicator());
+          }
+        } else {
+          final rows = List<Map<String, dynamic>>.from(snap.data!);
+          _rows = rows;
+          final visible =
+              _filterRowsByNameAndBarcode(rows, _searchCtrl.text);
+          if (rows.isEmpty) {
+            body = const Center(
+              child: Text(
+                'No meds',
+                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+              ),
+            );
+          } else if (visible.isEmpty) {
+            body = const Center(
+              child: Text(
+                'NO MATCHES',
+                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+              ),
+            );
+          } else {
+            body = ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+            final r = visible[index];
+            final id = (r['id'] ?? '').toString();
+            final name = (r['name'] ?? '').toString();
+            final uid = _client.auth.currentUser?.id;
+            final ownerId = r['user_id'];
+            final isSystem = ownerId == null;
+            final canEditDelete =
+                !isSystem && uid != null && ownerId.toString() == uid;
+
+            return ListTile(
+              leading: const Icon(Icons.medication_liquid_outlined, color: cyan),
+              title: Text(
+                name,
+                style: const TextStyle(
+                  color: cyan,
+                  fontFamily: 'monospace',
+                  letterSpacing: 0.6,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: _ownershipBadge(ownerId),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (canEditDelete) ...[
+                    IconButton(
+                      tooltip: 'Edit',
+                      onPressed: () async {
+                        final changed = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => _MedicationDialog(existing: r),
+                        );
+                        if (changed == true) {
+                          await _refresh();
+                          widget.onChanged();
+                        }
+                      },
+                      icon: const Icon(Icons.edit, color: cyan),
+                    ),
+                    IconButton(
+                      tooltip: 'Delete',
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final ok = await _confirmDeleteDialog(
+                          context,
+                          title: 'DELETE MED',
+                          body: name,
+                        );
+                        if (!ok) return;
+                        setState(() {
+                          _rows = _rows
+                              .where(
+                                (x) => (x['id'] ?? '').toString() != id,
+                              )
+                              .toList(growable: false);
+                          _future = Future.value(_rows);
+                        });
+                        try {
+                          await _client
+                              .from('medications')
+                              .delete()
+                              .eq('id', r['id']);
+                          if (mounted) _refresh();
+                        } on PostgrestException catch (e) {
+                          if (!mounted) return;
+                          if (e.code == '23503') {
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Error: Cannot delete a med that is already logged.',
+                                ),
+                                backgroundColor: Colors.redAccent,
+                                duration: Duration(seconds: 4),
+                              ),
+                            );
+                          } else {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text('DB Error: ${e.message}'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text('Error: $e'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                    ),
+                  ],
+                ],
+              ),
+            );
+              },
+            );
+          }
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: BioCyberSearchBar(
+                controller: _searchCtrl,
+                hintText: 'SEARCH MEDS…',
+                onChanged: (_) => setState(() {}),
+                isLookupBusy: _barcodeLookupBusy,
+                suffix: IconButton(
+                  tooltip: 'Scan barcode / GTIN',
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  color: AppColors.cyberGold,
+                  onPressed: _barcodeLookupBusy ? null : _scanBarcodeToFilter,
+                ),
+              ),
+            ),
+            Expanded(child: body),
+          ],
+        );
+      },
     );
   }
 }
@@ -177,7 +940,34 @@ class _IngredientsTab extends StatefulWidget {
 class _IngredientsTabState extends State<_IngredientsTab> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _future;
-  List<Map<String, dynamic>> _rows = const [];
+  final _searchCtrl = TextEditingController();
+  bool _barcodeLookupBusy = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scanBarcodeToFilter() async {
+    await _runLibraryBarcodeScanFlow(
+      context,
+      client: _client,
+      tab: LibraryBarcodeScanTab.ingredients,
+      setLookupBusy: (b) {
+        if (mounted) setState(() => _barcodeLookupBusy = b);
+      },
+      onReload: () {
+        if (mounted) {
+          setState(() {
+            _future = _load();
+          });
+        }
+        widget.onChanged();
+      },
+      searchController: _searchCtrl,
+    );
+  }
 
   Widget _ownershipBadge(Object? userId) {
     const cyan = Color(0xFF00F3FF);
@@ -211,7 +1001,7 @@ class _IngredientsTabState extends State<_IngredientsTab> {
         .from('ingredients')
         .select(
           'id,name,calories_per_100g,protein_per_100g,carbs_per_100g,fat_per_100g,'
-          'is_gluten_free,glycemic_index,allergen_level,user_id',
+          'is_gluten_free,glycemic_index,allergen_level,user_id,barcode',
         )
         .order('name');
     return (data as List).cast<Map<String, dynamic>>();
@@ -233,33 +1023,43 @@ class _IngredientsTabState extends State<_IngredientsTab> {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
+        Widget body;
         if (!snap.hasData) {
           if (snap.hasError) {
-            return Padding(
+            body = Padding(
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 snap.error.toString(),
                 style: const TextStyle(color: cyan),
               ),
             );
+          } else {
+            body = const Center(child: CircularProgressIndicator());
           }
-          return const Center(child: CircularProgressIndicator());
-        }
-        final rows = List<Map<String, dynamic>>.from(snap.data!);
-        _rows = rows;
-        if (rows.isEmpty) {
-          return const Center(
-            child: Text(
-              'No ingredients',
-              style: TextStyle(color: cyan, fontFamily: 'monospace'),
-            ),
-          );
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: rows.length,
-          itemBuilder: (context, index) {
-            final r = rows[index];
+        } else {
+          final rows = List<Map<String, dynamic>>.from(snap.data!);
+          final visible =
+              _filterIngredientRows(rows, _searchCtrl.text);
+          if (rows.isEmpty) {
+            body = const Center(
+              child: Text(
+                'No ingredients',
+                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+              ),
+            );
+          } else if (visible.isEmpty) {
+            body = const Center(
+              child: Text(
+                'NO MATCHES',
+                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+              ),
+            );
+          } else {
+            body = ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+            final r = visible[index];
             final id = (r['id'] ?? '').toString();
             final name = (r['name'] ?? '').toString();
             final ingRow = Ingredient.fromJson(Map<String, dynamic>.from(r));
@@ -326,24 +1126,33 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                     IconButton(
                       tooltip: 'Delete',
                       onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
                         final ok = await _confirmDeleteDialog(
                           context,
                           title: 'DELETE INGREDIENT',
                           body: name,
                         );
                         if (!ok) return;
-                        // Optimistic local removal for instant UI feedback.
-                        setState(() {
-                          _rows = _rows
-                              .where(
-                                (x) => (x['id'] ?? '').toString() != id,
-                              )
-                              .toList(growable: false);
-                          _future = Future.value(_rows);
-                        });
-                        await _client.from('ingredients').delete().eq('id', id);
-                        _refresh(); // re-fetch authoritative data
-                        widget.onChanged();
+                        try {
+                          await _client.from('ingredients').delete().eq('id', id);
+                          if (!mounted) return;
+                          setState(() {
+                            _future = _load();
+                          });
+                          widget.onChanged();
+                        } catch (e) {
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(supabaseWriteErrorMessage(e)),
+                              backgroundColor: Colors.redAccent,
+                              showCloseIcon: true,
+                            ),
+                          );
+                          setState(() {
+                            _future = _load();
+                          });
+                        }
                       },
                       icon: const Icon(Icons.delete, color: Colors.red),
                     ),
@@ -351,7 +1160,30 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                 ],
               ),
             );
-          },
+              },
+            );
+          }
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: BioCyberSearchBar(
+                controller: _searchCtrl,
+                hintText: 'SEARCH INGREDIENTS…',
+                onChanged: (_) => setState(() {}),
+                isLookupBusy: _barcodeLookupBusy,
+                suffix: IconButton(
+                  tooltip: 'Scan barcode / GTIN',
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  color: AppColors.cyberGold,
+                  onPressed: _barcodeLookupBusy ? null : _scanBarcodeToFilter,
+                ),
+              ),
+            ),
+            Expanded(child: body),
+          ],
         );
       },
     );
@@ -371,6 +1203,13 @@ class _RecipesTabState extends State<_RecipesTab> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _future;
   List<Map<String, dynamic>> _rows = const [];
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Widget _ownershipBadge(Object? userId) {
     const cyan = Color(0xFF00F3FF);
@@ -425,33 +1264,44 @@ class _RecipesTabState extends State<_RecipesTab> {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
+        Widget body;
         if (!snap.hasData) {
           if (snap.hasError) {
-            return Padding(
+            body = Padding(
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 snap.error.toString(),
                 style: const TextStyle(color: cyan),
               ),
             );
+          } else {
+            body = const Center(child: CircularProgressIndicator());
           }
-          return const Center(child: CircularProgressIndicator());
-        }
-        final rows = List<Map<String, dynamic>>.from(snap.data!);
-        _rows = rows;
-        if (rows.isEmpty) {
-          return const Center(
-            child: Text(
-              'No recipes',
-              style: TextStyle(color: cyan, fontFamily: 'monospace'),
-            ),
-          );
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: rows.length,
-          itemBuilder: (context, index) {
-            final r = rows[index];
+        } else {
+          final rows = List<Map<String, dynamic>>.from(snap.data!);
+          _rows = rows;
+          final visible =
+              _filterLibraryRowsByName(rows, _searchCtrl.text);
+          if (rows.isEmpty) {
+            body = const Center(
+              child: Text(
+                'No recipes',
+                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+              ),
+            );
+          } else if (visible.isEmpty) {
+            body = const Center(
+              child: Text(
+                'NO MATCHES',
+                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+              ),
+            );
+          } else {
+            body = ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+            final r = visible[index];
             final id = (r['id'] ?? '').toString();
             final name = (r['name'] ?? '').toString();
             final uid = _client.auth.currentUser?.id;
@@ -577,7 +1427,23 @@ class _RecipesTabState extends State<_RecipesTab> {
                 ],
               ),
             );
-          },
+              },
+            );
+          }
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: BioCyberSearchBar(
+                controller: _searchCtrl,
+                hintText: 'SEARCH RECIPES…',
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            Expanded(child: body),
+          ],
         );
       },
     );
@@ -597,6 +1463,30 @@ class _SupplementsTabState extends State<_SupplementsTab> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _future;
   List<Map<String, dynamic>> _rows = const [];
+  final _searchCtrl = TextEditingController();
+  bool _barcodeLookupBusy = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scanBarcodeToFilter() async {
+    await _runLibraryBarcodeScanFlow(
+      context,
+      client: _client,
+      tab: LibraryBarcodeScanTab.supplements,
+      setLookupBusy: (b) {
+        if (mounted) setState(() => _barcodeLookupBusy = b);
+      },
+      onReload: () {
+        unawaited(_refresh());
+        widget.onChanged();
+      },
+      searchController: _searchCtrl,
+    );
+  }
 
   Widget _ownershipBadge(Object? userId) {
     const cyan = Color(0xFF00F3FF);
@@ -649,36 +1539,48 @@ class _SupplementsTabState extends State<_SupplementsTab> {
   @override
   Widget build(BuildContext context) {
     const cyan = Color(0xFF00F3FF);
+    final l10n = AppLocalizations.of(context)!;
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
+        Widget body;
         if (!snap.hasData) {
           if (snap.hasError) {
-            return Padding(
+            body = Padding(
               padding: const EdgeInsets.all(16),
               child: SelectableText(
                 snap.error.toString(),
                 style: const TextStyle(color: cyan),
               ),
             );
+          } else {
+            body = const Center(child: CircularProgressIndicator());
           }
-          return const Center(child: CircularProgressIndicator());
-        }
-        final rows = List<Map<String, dynamic>>.from(snap.data!);
-        _rows = rows;
-        if (rows.isEmpty) {
-          return const Center(
-            child: Text(
-              'No supplements',
-              style: TextStyle(color: cyan, fontFamily: 'monospace'),
-            ),
-          );
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: rows.length,
-          itemBuilder: (context, index) {
-            final r = rows[index];
+        } else {
+          final rows = List<Map<String, dynamic>>.from(snap.data!);
+          _rows = rows;
+          final visible =
+              _filterSupplementRows(rows, _searchCtrl.text);
+          if (rows.isEmpty) {
+            body = const Center(
+              child: Text(
+                'No supplements',
+                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+              ),
+            );
+          } else if (visible.isEmpty) {
+            body = const Center(
+              child: Text(
+                'NO MATCHES',
+                style: TextStyle(color: cyan, fontFamily: 'monospace'),
+              ),
+            );
+          } else {
+            body = ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+            final r = visible[index];
             final id = (r['id'] ?? '').toString();
             final name = (r['name'] ?? '').toString();
             final dosage = (r['daily_dosage'] ?? '').toString();
@@ -757,7 +1659,7 @@ class _SupplementsTabState extends State<_SupplementsTab> {
                         final messenger = ScaffoldMessenger.of(context);
                         final ok = await _confirmDeleteDialog(
                           context,
-                          title: 'DELETE SUPPLEMENT',
+                          title: l10n.libraryDeleteDailyEssentialTitle,
                           body: name,
                         );
                         if (!ok) return;
@@ -811,7 +1713,30 @@ class _SupplementsTabState extends State<_SupplementsTab> {
                 ],
               ),
             );
-          },
+              },
+            );
+          }
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: BioCyberSearchBar(
+                controller: _searchCtrl,
+                hintText: l10n.librarySearchDailyEssentialsHint,
+                onChanged: (_) => setState(() {}),
+                isLookupBusy: _barcodeLookupBusy,
+                suffix: IconButton(
+                  tooltip: 'Scan barcode / GTIN',
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  color: AppColors.cyberGold,
+                  onPressed: _barcodeLookupBusy ? null : _scanBarcodeToFilter,
+                ),
+              ),
+            ),
+            Expanded(child: body),
+          ],
         );
       },
     );
@@ -820,8 +1745,15 @@ class _SupplementsTabState extends State<_SupplementsTab> {
 
 class _IngredientDialog extends StatefulWidget {
   final Map<String, dynamic>? existing;
+  final String? prefilledBarcode;
+  /// Open Food Facts, OpenFDA, or NIH DSLD payload from [GlobalCatalogProduct.toCatalogMap].
+  final Map<String, dynamic>? catalogProduct;
 
-  const _IngredientDialog({this.existing});
+  const _IngredientDialog({
+    this.existing,
+    this.prefilledBarcode,
+    this.catalogProduct,
+  });
 
   @override
   State<_IngredientDialog> createState() => _IngredientDialogState();
@@ -837,27 +1769,71 @@ class _IngredientDialogState extends State<_IngredientDialog> {
   late final TextEditingController _c;
   late final TextEditingController _f;
   late final TextEditingController _gi;
+  late final TextEditingController _brand;
+  late final TextEditingController _ingredientsLabel;
 
   bool _glutenFree = false;
   int _allergenLevel = 1;
 
   bool _saving = false;
 
+  bool get _showBrandAndLabelFields =>
+      widget.catalogProduct != null || widget.existing != null;
+
+  static String _fmtOffNum(dynamic v) {
+    if (v == null) return '';
+    if (v is num) {
+      final d = v.toDouble();
+      return d == d.roundToDouble() ? '${d.toInt()}' : '$d';
+    }
+    return v.toString();
+  }
+
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
-    _name = TextEditingController(text: (e?['name'] ?? '').toString());
-    _cal = TextEditingController(text: (e?['calories_per_100g'] ?? '').toString());
-    _p = TextEditingController(text: (e?['protein_per_100g'] ?? '').toString());
-    _c = TextEditingController(text: (e?['carbs_per_100g'] ?? '').toString());
-    _f = TextEditingController(text: (e?['fat_per_100g'] ?? '').toString());
-    _gi = TextEditingController(text: (e?['glycemic_index'] ?? '').toString());
+    final cat = widget.catalogProduct;
+
     if (e != null) {
+      _name = TextEditingController(text: (e['name'] ?? '').toString());
+      _cal = TextEditingController(
+        text: (e['calories_per_100g'] ?? '').toString(),
+      );
+      _p = TextEditingController(text: (e['protein_per_100g'] ?? '').toString());
+      _c = TextEditingController(text: (e['carbs_per_100g'] ?? '').toString());
+      _f = TextEditingController(text: (e['fat_per_100g'] ?? '').toString());
+      _gi = TextEditingController(text: (e['glycemic_index'] ?? '').toString());
       final ing = Ingredient.fromJson(Map<String, dynamic>.from(e));
       _glutenFree = ing.isGlutenFree;
       _allergenLevel = ing.allergenLevel;
       _gi.text = (ing.glycemicIndex ?? '').toString();
+      _brand = TextEditingController(text: (e['brand'] ?? '').toString());
+      _ingredientsLabel =
+          TextEditingController(text: (e['ingredients_list'] ?? '').toString());
+    } else if (cat != null) {
+      _name = TextEditingController(text: (cat['name'] ?? '').toString());
+      _cal = TextEditingController(text: _fmtOffNum(cat['calories']));
+      _p = TextEditingController(text: _fmtOffNum(cat['proteins']));
+      _c = TextEditingController(text: _fmtOffNum(cat['carbs']));
+      _f = TextEditingController(text: _fmtOffNum(cat['fats']));
+      _gi = TextEditingController();
+      _glutenFree = false;
+      _allergenLevel = 1;
+      _brand = TextEditingController(text: (cat['brand'] ?? '').toString());
+      _ingredientsLabel =
+          TextEditingController(text: (cat['ingredients_text'] ?? '').toString());
+    } else {
+      _name = TextEditingController();
+      _cal = TextEditingController();
+      _p = TextEditingController();
+      _c = TextEditingController();
+      _f = TextEditingController();
+      _gi = TextEditingController();
+      _glutenFree = false;
+      _allergenLevel = 1;
+      _brand = TextEditingController();
+      _ingredientsLabel = TextEditingController();
     }
   }
 
@@ -869,6 +1845,8 @@ class _IngredientDialogState extends State<_IngredientDialog> {
     _c.dispose();
     _f.dispose();
     _gi.dispose();
+    _brand.dispose();
+    _ingredientsLabel.dispose();
     super.dispose();
   }
 
@@ -901,12 +1879,28 @@ class _IngredientDialogState extends State<_IngredientDialog> {
       final id = widget.existing?['id'];
       if (id == null || id.toString().isEmpty) {
         final uid = _client.auth.currentUser?.id;
-        await _client.from('ingredients').insert({
+        final bc = (widget.prefilledBarcode ?? '').trim();
+        final base = {
           ...payload,
           'user_id': uid,
-        });
+          if (bc.isNotEmpty) 'barcode': bc,
+        };
+        await _supabaseInsertPreferringOptionalBrandFields(
+          _client,
+          'ingredients',
+          base,
+          brand: _brand.text,
+          ingredientsList: _ingredientsLabel.text,
+        );
       } else {
-        await _client.from('ingredients').update(payload).eq('id', id);
+        await _supabaseUpdatePreferringOptionalBrandFields(
+          _client,
+          'ingredients',
+          payload,
+          id,
+          brand: _brand.text,
+          ingredientsList: _ingredientsLabel.text,
+        );
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -939,6 +1933,27 @@ class _IngredientDialogState extends State<_IngredientDialog> {
                 decoration: const InputDecoration(labelText: 'Name'),
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
+              if (_showBrandAndLabelFields) ...[
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _brand,
+                  style: const TextStyle(fontFamily: 'monospace'),
+                  decoration: const InputDecoration(
+                    labelText: 'Brand (optional)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _ingredientsLabel,
+                  minLines: 2,
+                  maxLines: 6,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  decoration: const InputDecoration(
+                    labelText: 'Ingredients / label text',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               TextFormField(
                 controller: _cal,
@@ -1027,8 +2042,14 @@ class _IngredientDialogState extends State<_IngredientDialog> {
 
 class _SupplementDialog extends StatefulWidget {
   final Map<String, dynamic>? existing;
+  final String? initialBarcode;
+  final Map<String, dynamic>? catalogProduct;
 
-  const _SupplementDialog({this.existing});
+  const _SupplementDialog({
+    this.existing,
+    this.initialBarcode,
+    this.catalogProduct,
+  });
 
   @override
   State<_SupplementDialog> createState() => _SupplementDialogState();
@@ -1040,6 +2061,9 @@ class _SupplementDialogState extends State<_SupplementDialog> {
 
   late final TextEditingController _name;
   late final TextEditingController _dosage;
+  late final TextEditingController _brand;
+  late final TextEditingController _ingredientsLabel;
+  String? _barcode;
   String _unit = 'drops';
   static const List<String> allowedUnits = ['g', 'mg', 'ml', 'drops', 'capsules'];
 
@@ -1048,13 +2072,36 @@ class _SupplementDialogState extends State<_SupplementDialog> {
   int _allergenLevel = 1;
 
   bool _saving = false;
+  bool _barcodeBusy = false;
+
+  bool get _showBrandAndLabelFields =>
+      widget.catalogProduct != null || widget.existing != null;
 
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
+    final cat = widget.catalogProduct;
     _name = TextEditingController(text: (e?['name'] ?? '').toString());
+    if (e == null && cat != null && (cat['name'] ?? '').toString().trim().isNotEmpty) {
+      _name.text = (cat['name'] ?? '').toString().trim();
+    }
     _dosage = TextEditingController(text: (e?['daily_dosage'] ?? '').toString());
+    if (e == null && (widget.catalogProduct != null) && _dosage.text.trim().isEmpty) {
+      _dosage.text = '1';
+    }
+    _brand = TextEditingController(
+      text: (e?['brand'] ?? cat?['brand'] ?? '').toString(),
+    );
+    _ingredientsLabel = TextEditingController(
+      text: (e?['ingredients_list'] ?? cat?['ingredients_text'] ?? '').toString(),
+    );
+    _barcode = (e?['barcode'] ?? '').toString().trim().isEmpty
+        ? null
+        : (e?['barcode'] ?? '').toString().trim();
+    if (e == null && (widget.initialBarcode ?? '').trim().isNotEmpty) {
+      _barcode = widget.initialBarcode!.trim();
+    }
 
     // Sanitize legacy DB values to prevent DropdownButton value crashes.
     String dbUnit = e?['unit_type']?.toString() ?? 'g';
@@ -1078,10 +2125,47 @@ class _SupplementDialogState extends State<_SupplementDialog> {
   void dispose() {
     _name.dispose();
     _dosage.dispose();
+    _brand.dispose();
+    _ingredientsLabel.dispose();
     super.dispose();
   }
 
   double _d(String v) => double.tryParse(v.trim().replaceAll(',', '.')) ?? 0.0;
+
+  Future<void> _scanBarcodeAndFill() async {
+    if (_barcodeBusy || _saving) return;
+    final res = await BarcodeScannerScreen.pushForResult(context);
+    if (res == null || !mounted) return;
+    final code = (res['barcode'] ?? '').toString().trim();
+    if (code.isEmpty) return;
+
+    setState(() => _barcodeBusy = true);
+    try {
+      final hit = await GlobalBarcodeLookupService.lookupExternal(
+        code,
+        tab: GlobalBarcodeLibraryTab.supplements,
+      );
+      if (!mounted) return;
+      _barcode = code;
+      if (hit != null) {
+        final name = hit.name.trim();
+        if (name.isNotEmpty) _name.text = name;
+        _brand.text = (hit.brand ?? '').trim();
+        _ingredientsLabel.text = hit.ingredientsSearchText.trim();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Auto-filled from global databases.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Product not found. Please enter manually.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _barcodeBusy = false);
+    }
+  }
 
   Future<void> _save() async {
     final form = _formKey.currentState;
@@ -1090,24 +2174,41 @@ class _SupplementDialogState extends State<_SupplementDialog> {
     try {
       final id = widget.existing?['id'];
       if (id != null && id.toString().isNotEmpty) {
-        await _client.from('supplements').update({
+        final payload = {
           'name': _name.text.trim(),
+          if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
           'is_gluten_free': _glutenFree,
           'low_glycemic_index': _lowGlycemicIndex,
           'allergen_level': _allergenLevel,
-        }).eq('id', widget.existing!['id']);
+        };
+        await _supabaseUpdatePreferringOptionalBrandFields(
+          _client,
+          'supplements',
+          payload,
+          widget.existing!['id'],
+          brand: _brand.text,
+          ingredientsList: _ingredientsLabel.text,
+        );
       } else {
         final uid = _client.auth.currentUser?.id;
-        await _client.from('supplements').insert({
+        final base = {
           'name': _name.text.trim(),
           'daily_dosage': _d(_dosage.text),
           'unit_type': _unit,
+          if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
           'is_gluten_free': _glutenFree,
           'low_glycemic_index': _lowGlycemicIndex,
           'allergen_level': _allergenLevel,
           'is_active': false,
           'user_id': uid,
-        });
+        };
+        await _supabaseInsertPreferringOptionalBrandFields(
+          _client,
+          'supplements',
+          base,
+          brand: _brand.text,
+          ingredientsList: _ingredientsLabel.text,
+        );
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -1123,7 +2224,10 @@ class _SupplementDialogState extends State<_SupplementDialog> {
   Widget build(BuildContext context) {
     const bg = Color(0xFF050510);
     const cyan = Color(0xFF00F3FF);
-    final title = widget.existing == null ? 'ADD SUPPLEMENT' : 'EDIT SUPPLEMENT';
+    const gold = AppColors.cyberGold;
+    final loc = AppLocalizations.of(context)!;
+    final title =
+        widget.existing == null ? loc.addSupplementTitle : loc.supsEditLogTitle;
     return AlertDialog(
       backgroundColor: bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
@@ -1137,9 +2241,48 @@ class _SupplementDialogState extends State<_SupplementDialog> {
               TextFormField(
                 controller: _name,
                 style: const TextStyle(fontFamily: 'monospace'),
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(
+                  labelText: 'Name',
+                  suffixIcon: IconButton(
+                    tooltip: 'Scan barcode',
+                    onPressed: _barcodeBusy ? null : _scanBarcodeAndFill,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    color: gold,
+                  ),
+                ),
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
+              if (_showBrandAndLabelFields) ...[
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _brand,
+                  style: const TextStyle(fontFamily: 'monospace'),
+                  decoration: const InputDecoration(
+                    labelText: 'Brand (optional)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _ingredientsLabel,
+                  minLines: 2,
+                  maxLines: 6,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  decoration: const InputDecoration(
+                    labelText: 'Ingredients / label text',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+              if ((_barcode ?? '').trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                TextFormField(
+                  initialValue: _barcode,
+                  readOnly: true,
+                  style: const TextStyle(fontFamily: 'monospace'),
+                  decoration:
+                      const InputDecoration(labelText: 'Barcode (read-only)'),
+                ),
+              ],
               const SizedBox(height: 10),
               TextFormField(
                 controller: _dosage,
@@ -1218,6 +2361,222 @@ class _SupplementDialogState extends State<_SupplementDialog> {
   }
 }
 
+class _MedicationDialog extends StatefulWidget {
+  final Map<String, dynamic>? existing;
+  final String? initialBarcode;
+  final Map<String, dynamic>? catalogProduct;
+
+  const _MedicationDialog({
+    this.existing,
+    this.initialBarcode,
+    this.catalogProduct,
+  });
+
+  @override
+  State<_MedicationDialog> createState() => _MedicationDialogState();
+}
+
+class _MedicationDialogState extends State<_MedicationDialog> {
+  final _client = Supabase.instance.client;
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _brand;
+  late final TextEditingController _ingredientsLabel;
+  String? _barcode;
+  bool _saving = false;
+  bool _barcodeBusy = false;
+
+  bool get _showBrandAndLabelFields =>
+      widget.catalogProduct != null || widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    final cat = widget.catalogProduct;
+    _name = TextEditingController(text: (e?['name'] ?? '').toString());
+    if (e == null && cat != null && (cat['name'] ?? '').toString().trim().isNotEmpty) {
+      _name.text = (cat['name'] ?? '').toString().trim();
+    }
+    _brand = TextEditingController(
+      text: (e?['brand'] ?? cat?['brand'] ?? '').toString(),
+    );
+    _ingredientsLabel = TextEditingController(
+      text: (e?['ingredients_list'] ?? cat?['ingredients_text'] ?? '').toString(),
+    );
+    _barcode = (e?['barcode'] ?? '').toString().trim().isEmpty
+        ? null
+        : (e?['barcode'] ?? '').toString().trim();
+    if (e == null && (widget.initialBarcode ?? '').trim().isNotEmpty) {
+      _barcode = widget.initialBarcode!.trim();
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _brand.dispose();
+    _ingredientsLabel.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scanBarcodeAndFill() async {
+    if (_barcodeBusy || _saving) return;
+    final res = await BarcodeScannerScreen.pushForResult(context);
+    if (res == null || !mounted) return;
+    final code = (res['barcode'] ?? '').toString().trim();
+    if (code.isEmpty) return;
+
+    setState(() => _barcodeBusy = true);
+    try {
+      final hit = await GlobalBarcodeLookupService.lookupExternal(
+        code,
+        tab: GlobalBarcodeLibraryTab.medications,
+      );
+      if (!mounted) return;
+      _barcode = code;
+      if (hit != null) {
+        final name = hit.name.trim();
+        if (name.isNotEmpty) _name.text = name;
+        _brand.text = (hit.brand ?? '').trim();
+        _ingredientsLabel.text = hit.ingredientsSearchText.trim();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Auto-filled from global databases.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Product not found. Please enter manually.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _barcodeBusy = false);
+    }
+  }
+
+  Future<void> _save() async {
+    final form = _formKey.currentState;
+    if (form == null || !form.validate()) return;
+    setState(() => _saving = true);
+    try {
+      final id = widget.existing?['id'];
+      if (id != null && id.toString().isNotEmpty) {
+        final payload = {
+          'name': _name.text.trim(),
+          if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
+        };
+        await _supabaseUpdatePreferringOptionalBrandFields(
+          _client,
+          'medications',
+          payload,
+          id,
+          brand: _brand.text,
+          ingredientsList: _ingredientsLabel.text,
+        );
+      } else {
+        final uid = _client.auth.currentUser?.id;
+        final base = {
+          'name': _name.text.trim(),
+          if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
+          'user_id': uid,
+        };
+        await _supabaseInsertPreferringOptionalBrandFields(
+          _client,
+          'medications',
+          base,
+          brand: _brand.text,
+          ingredientsList: _ingredientsLabel.text,
+        );
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      _showSaveError(context, e);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const bg = Color(0xFF050510);
+    const cyan = Color(0xFF00F3FF);
+    const gold = AppColors.cyberGold;
+    final title = widget.existing == null ? 'ADD MED' : 'EDIT MED';
+    return AlertDialog(
+      backgroundColor: bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      title: Text(title, style: const TextStyle(color: cyan, fontFamily: 'monospace')),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _name,
+              style: const TextStyle(fontFamily: 'monospace'),
+              decoration: InputDecoration(
+                labelText: 'Name',
+                suffixIcon: IconButton(
+                  tooltip: 'Scan barcode',
+                  onPressed: _barcodeBusy ? null : _scanBarcodeAndFill,
+                  icon: const Icon(Icons.qr_code_scanner),
+                  color: gold,
+                ),
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+            ),
+            if (_showBrandAndLabelFields) ...[
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _brand,
+                style: const TextStyle(fontFamily: 'monospace'),
+                decoration: const InputDecoration(
+                  labelText: 'Brand (optional)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _ingredientsLabel,
+                minLines: 2,
+                maxLines: 6,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                decoration: const InputDecoration(
+                  labelText: 'Ingredients / label text',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+            if ((_barcode ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 10),
+              TextFormField(
+                initialValue: _barcode,
+                readOnly: true,
+                style: const TextStyle(fontFamily: 'monospace'),
+                decoration:
+                    const InputDecoration(labelText: 'Barcode (read-only)'),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('CANCEL'),
+        ),
+        TextButton(
+          onPressed: _saving ? null : _save,
+          child: _saving ? const Text('...') : const Text('SAVE'),
+        ),
+      ],
+    );
+  }
+}
+
 class _RecipeBuilderSheet extends StatefulWidget {
   final Map<String, dynamic>? existingRecipe;
 
@@ -1231,6 +2590,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   final _client = Supabase.instance.client;
   final _name = TextEditingController();
   final _grams = TextEditingController();
+  final _ingredientSearchCtrl = TextEditingController();
 
   bool _loadingIngredients = true;
   bool _saving = false;
@@ -1238,6 +2598,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   List<Map<String, dynamic>> _ingredients = const [];
   Map<String, dynamic>? _selectedIngredient;
   final List<Map<String, dynamic>> _pendingIngredients = [];
+  bool _barcodeBusy = false;
 
   void _onGramsChanged() {
     if (mounted) setState(() {});
@@ -1257,8 +2618,15 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
     _grams.removeListener(_onGramsChanged);
     _name.dispose();
     _grams.dispose();
+    _ingredientSearchCtrl.dispose();
     super.dispose();
   }
+
+  /// Same name filter as the main food log list (`_filterLibraryRowsByName`).
+  List<Map<String, dynamic>> get _filteredIngredients => _filterLibraryRowsByName(
+        _ingredients,
+        _ingredientSearchCtrl.text,
+      );
 
   Future<void> _loadIngredients() async {
     setState(() => _loadingIngredients = true);
@@ -1266,7 +2634,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       final data = await _client
           .from('ingredients')
           .select(
-            'id,name,protein_per_100g,carbs_per_100g,fat_per_100g,calories_per_100g',
+            'id,name,barcode,protein_per_100g,carbs_per_100g,fat_per_100g,calories_per_100g',
           )
           .order('name');
       final rows = (data as List).cast<Map<String, dynamic>>();
@@ -1353,12 +2721,23 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
     );
   }
 
-  void _addPending() {
-    final ing = _selectedIngredient;
-    if (ing == null) return;
-    final grams = _d(_grams.text);
-    if (grams <= 0) return;
-    setState(() {
+  /// Merges grams into an existing pending line with the same [ingredient_id], otherwise appends.
+  void _mergePendingIngredient(Map<String, dynamic> ing, double grams) {
+    final id = (ing['id'] ?? '').toString();
+    if (id.isEmpty || grams <= 0) return;
+    final idx = _pendingIngredients.indexWhere(
+      (e) => (e['ingredient_id'] ?? '').toString() == id,
+    );
+    if (idx >= 0) {
+      final existing = _pendingIngredients[idx];
+      final g0 = existing['amount_grams'] is num
+          ? (existing['amount_grams'] as num).toDouble()
+          : MacroDisplay.asDouble(existing['amount_grams']);
+      _pendingIngredients[idx] = {
+        ...existing,
+        'amount_grams': g0 + grams,
+      };
+    } else {
       _pendingIngredients.add({
         'ingredient_id': ing['id'],
         'ingredient_name': (ing['name'] ?? '').toString(),
@@ -1368,6 +2747,92 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
         'fat_per_100g': MacroDisplay.asDouble(ing['fat_per_100g']),
         'calories_per_100g': MacroDisplay.asDouble(ing['calories_per_100g']),
       });
+    }
+  }
+
+  void _ensureIngredientInCacheNoSetState(Map<String, dynamic> ing) {
+    final id = (ing['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    if (_ingredients.any((e) => (e['id'] ?? '').toString() == id)) return;
+    final next = List<Map<String, dynamic>>.from(_ingredients)
+      ..add(Map<String, dynamic>.from(ing));
+    next.sort(
+      (a, b) =>
+          (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString()),
+    );
+    _ingredients = next;
+  }
+
+  Future<void> _scanRecipeIngredientBarcode() async {
+    if (_barcodeBusy || _loadingIngredients) return;
+    final loc = AppLocalizations.of(context)!;
+    setState(() => _barcodeBusy = true);
+    try {
+      final res = await BarcodeScannerScreen.pushForResult(
+        context,
+        pickCodeOnly: true,
+      );
+      if (!mounted) return;
+      if (res == null) return;
+      final code = (res['barcode'] ?? '').toString().trim();
+      if (code.isEmpty) return;
+
+      final hit = await _lookupBarcodeInLibraryTables(_client, code);
+      if (!mounted) return;
+      if (hit == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.recipeBarcodeNotFound)),
+        );
+        return;
+      }
+      if (hit.kind != _BarcodeHitKind.ingredient) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.recipeBarcodeWrongKind)),
+        );
+        return;
+      }
+
+      final ing = Map<String, dynamic>.from(hit.row);
+      final grams = _d(_grams.text) > 0 ? _d(_grams.text) : 100.0;
+
+      setState(() {
+        _ensureIngredientInCacheNoSetState(ing);
+        _mergePendingIngredient(ing, grams);
+        _ingredientSearchCtrl.clear();
+        _selectedIngredient = null;
+      });
+
+      if (!mounted) return;
+      final gramsLabel = grams == grams.roundToDouble()
+          ? grams.toInt().toString()
+          : grams.toStringAsFixed(1);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            loc.recipeIngredientBarcodeAdded(
+              (ing['name'] ?? '').toString(),
+              gramsLabel,
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _barcodeBusy = false);
+    }
+  }
+
+  void _addPending() {
+    final ing = _selectedIngredient;
+    if (ing == null) return;
+    final grams = _d(_grams.text);
+    if (grams <= 0) return;
+    setState(() {
+      _mergePendingIngredient(ing, grams);
       _grams.clear();
     });
   }
@@ -1500,167 +2965,305 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   Widget build(BuildContext context) {
     const bg = Color(0xFF050510);
     const cyan = Color(0xFF00F3FF);
+    final loc = AppLocalizations.of(context)!;
+    final sheetH = MediaQuery.sizeOf(context).height * 0.92;
 
-    return SafeArea(
-      child: Container(
-        color: bg,
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: cyan, width: 2)),
-              ),
-              child: const Text(
-                'RECIPE BUILDER',
-                style: TextStyle(
-                  color: cyan,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.1,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _name,
-              onChanged: (_) {
-                if (_nameMissing && _name.text.trim().isNotEmpty) {
-                  setState(() => _nameMissing = false);
-                }
-              },
-              decoration: InputDecoration(
-                labelText: 'Recipe name',
-                errorText: (_nameMissing && _name.text.trim().isEmpty)
-                    ? 'Please enter a recipe name.'
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _loadingIngredients
-                ? const LinearProgressIndicator()
-                : DropdownButtonFormField<Map<String, dynamic>>(
-                    initialValue: _selectedIngredient,
-                    items: _ingredients
-                        .map(
-                          (i) => DropdownMenuItem(
-                            value: i,
-                            child: Text((i['name'] ?? '').toString()),
-                          ),
-                        )
-                        .toList(growable: false),
-                    onChanged: (v) => setState(() => _selectedIngredient = v),
-                    decoration: const InputDecoration(labelText: 'Ingredient'),
-                  ),
-            const SizedBox(height: 12),
-            Row(
+    return SizedBox(
+      height: sheetH,
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        backgroundColor: bg,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _grams,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(fontFamily: 'monospace'),
-                    decoration: const InputDecoration(
-                      labelText: 'Amount (grams)',
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: cyan, width: 2)),
+                  ),
+                  child: const Text(
+                    'RECIPE BUILDER',
+                    style: TextStyle(
+                      color: cyan,
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.1,
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _name,
+                  onChanged: (_) {
+                    if (_nameMissing && _name.text.trim().isNotEmpty) {
+                      setState(() => _nameMissing = false);
+                    }
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Recipe name',
+                    errorText: (_nameMissing && _name.text.trim().isEmpty)
+                        ? 'Please enter a recipe name.'
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  flex: 3,
+                  child: _loadingIngredients
+                      ? const Center(child: LinearProgressIndicator())
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextField(
+                              controller: _ingredientSearchCtrl,
+                              autofocus: false,
+                              onChanged: (_) => setState(() {}),
+                              style: const TextStyle(
+                                color: cyan,
+                                fontFamily: 'monospace',
+                              ),
+                              decoration: InputDecoration(
+                                hintText: loc.recipeIngredientSearchHint,
+                                hintStyle: const TextStyle(
+                                  color: Color(0xFF757575),
+                                  fontFamily: 'monospace',
+                                  fontSize: 13,
+                                ),
+                                prefixIcon: const Icon(Icons.search),
+                                suffixIcon: SizedBox(
+                                  width: 100,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: loc.searchClearTooltip,
+                                        onPressed: () {
+                                          _ingredientSearchCtrl.clear();
+                                          setState(() {});
+                                        },
+                                        icon: const Icon(Icons.clear, size: 20),
+                                        color: cyan,
+                                        style: IconButton.styleFrom(
+                                          minimumSize: const Size(40, 40),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: loc.scanBarcodeTooltip,
+                                        onPressed: _loadingIngredients || _barcodeBusy
+                                            ? null
+                                            : _scanRecipeIngredientBarcode,
+                                        icon: Icon(
+                                          Icons.qr_code_scanner,
+                                          size: 22,
+                                          color: AppColors.cyberGold,
+                                        ),
+                                        style: IconButton.styleFrom(
+                                          minimumSize: const Size(44, 44),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          padding: const EdgeInsets.all(4),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                enabledBorder: const OutlineInputBorder(
+                                  borderRadius: BorderRadius.zero,
+                                  borderSide:
+                                      BorderSide(color: cyan, width: 1),
+                                ),
+                                focusedBorder: const OutlineInputBorder(
+                                  borderRadius: BorderRadius.zero,
+                                  borderSide:
+                                      BorderSide(color: cyan, width: 1.5),
+                                ),
+                              ),
+                            ),
+                            if (_selectedIngredient != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                '${loc.ingredient}: '
+                                '${(_selectedIngredient!['name'] ?? '').toString()}',
+                                style: const TextStyle(
+                                  color: Color(0xAA00F3FF),
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: _filteredIngredients.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        loc.noItemsFound,
+                                        style: const TextStyle(
+                                          color: Color(0x8800F3FF),
+                                          fontFamily: 'monospace',
+                                        ),
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      itemCount: _filteredIngredients.length,
+                                      separatorBuilder: (context, _) => Divider(
+                                        height: 1,
+                                        color: cyan.withValues(alpha: 0.2),
+                                      ),
+                                      itemBuilder: (context, index) {
+                                        final item = _filteredIngredients[index];
+                                        final id = (item['id'] ?? '').toString();
+                                        final selId =
+                                            (_selectedIngredient?['id'] ?? '')
+                                                .toString();
+                                        final selected = id.isNotEmpty &&
+                                            id == selId;
+                                        return ListTile(
+                                          selected: selected,
+                                          selectedTileColor:
+                                              const Color(0x2200F3FF),
+                                          title: Text(
+                                            (item['name'] ?? '').toString(),
+                                            style: const TextStyle(
+                                              color: cyan,
+                                              fontFamily: 'monospace',
+                                              letterSpacing: 0.6,
+                                            ),
+                                          ),
+                                          onTap: () => setState(
+                                            () => _selectedIngredient = item,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                            ),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _grams,
+                        keyboardType:
+                            const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: const TextStyle(fontFamily: 'monospace'),
+                        decoration: const InputDecoration(
+                          labelText: 'Amount (grams)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: _addPending,
+                        child: const Text('ADD INGREDIENT'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Builder(
+                  builder: (context) {
+                    final cur = _currentIngredientLineTotals();
+                    final base = _pendingCommittedTotals();
+                    final runP = base.p + cur.p;
+                    final runC = base.c + cur.c;
+                    final runF = base.f + cur.f;
+                    final runCal = base.cal + cur.cal;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _macroPreviewBar(
+                          title: 'Current ingredient total',
+                          macroLine: MacroDisplay.macroLine(
+                            cur.p,
+                            cur.c,
+                            cur.f,
+                            cur.cal,
+                          ),
+                        ),
+                        _macroPreviewBar(
+                          title: 'Recipe total (with this line)',
+                          macroLine: MacroDisplay.macroLine(
+                            runP,
+                            runC,
+                            runF,
+                            runCal,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  flex: 2,
+                  child: ListView.builder(
+                    itemCount: _pendingIngredients.length,
+                    itemBuilder: (context, index) {
+                      final p = _pendingIngredients[index];
+                      final name = (p['ingredient_name'] ?? '').toString();
+                      final grams = (p['amount_grams'] is num)
+                          ? (p['amount_grams'] as num).toDouble()
+                          : double.tryParse(
+                                  (p['amount_grams'] ?? '').toString(),
+                                ) ??
+                                0.0;
+                      return ListTile(
+                        title: Text(
+                          '$name - ${grams.toStringAsFixed(0)}g',
+                          style: const TextStyle(
+                            color: cyan,
+                            fontFamily: 'monospace',
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        trailing: IconButton(
+                          onPressed: () => setState(
+                            () => _pendingIngredients.removeAt(index),
+                          ),
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                        ),
+                      );
+                    },
+                  ),
+                ),
                 SizedBox(
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: _addPending,
-                    child: const Text('ADD INGREDIENT'),
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: _saving ? null : _saveRecipe,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: cyan,
+                      foregroundColor: Colors.black,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.zero,
+                      ),
+                      textStyle: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    child: _saving ? const Text('...') : const Text('SAVE RECIPE'),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Builder(
-              builder: (context) {
-                final cur = _currentIngredientLineTotals();
-                final base = _pendingCommittedTotals();
-                final runP = base.p + cur.p;
-                final runC = base.c + cur.c;
-                final runF = base.f + cur.f;
-                final runCal = base.cal + cur.cal;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _macroPreviewBar(
-                      title: 'Current ingredient total',
-                      macroLine: MacroDisplay.macroLine(
-                        cur.p,
-                        cur.c,
-                        cur.f,
-                        cur.cal,
-                      ),
-                    ),
-                    _macroPreviewBar(
-                      title: 'Recipe total (with this line)',
-                      macroLine: MacroDisplay.macroLine(
-                        runP,
-                        runC,
-                        runF,
-                        runCal,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: ListView.builder(
-                itemCount: _pendingIngredients.length,
-                itemBuilder: (context, index) {
-                  final p = _pendingIngredients[index];
-                  final name = (p['ingredient_name'] ?? '').toString();
-                  final grams = (p['amount_grams'] is num)
-                      ? (p['amount_grams'] as num).toDouble()
-                      : double.tryParse((p['amount_grams'] ?? '').toString()) ?? 0.0;
-                  return ListTile(
-                    title: Text(
-                      '$name - ${grams.toStringAsFixed(0)}g',
-                      style: const TextStyle(
-                        color: cyan,
-                        fontFamily: 'monospace',
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    trailing: IconButton(
-                      onPressed: () =>
-                          setState(() => _pendingIngredients.removeAt(index)),
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                    ),
-                  );
-                },
-              ),
-            ),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _saveRecipe,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: cyan,
-                  foregroundColor: Colors.black,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.zero,
-                  ),
-                  textStyle: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                child: _saving ? const Text('...') : const Text('SAVE RECIPE'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
