@@ -987,6 +987,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mealPhotoLogPlan => 'ADD TO PLAN';
 
   @override
+  String get photoModelLabel => 'Recognition model';
+
+  @override
+  String get photoModelHaiku => 'Haiku – low cost';
+
+  @override
+  String get photoModelOpus => 'Opus – more accurate';
+
+  @override
+  String get photoAnalyzeAgain => 'ANALYZE THIS PHOTO AGAIN';
+
+  @override
+  String photoModelUsed(String model) {
+    return 'Recognized with: $model';
+  }
+
+  @override
   String get mealPhotoErrNotConfigured =>
       'Photo recognition is not switched on for this app yet.';
 

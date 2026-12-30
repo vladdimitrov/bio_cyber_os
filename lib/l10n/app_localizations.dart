@@ -1838,6 +1838,36 @@ abstract class AppLocalizations {
   /// **'ADD TO PLAN'**
   String get mealPhotoLogPlan;
 
+  /// No description provided for @photoModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition model'**
+  String get photoModelLabel;
+
+  /// No description provided for @photoModelHaiku.
+  ///
+  /// In en, this message translates to:
+  /// **'Haiku – low cost'**
+  String get photoModelHaiku;
+
+  /// No description provided for @photoModelOpus.
+  ///
+  /// In en, this message translates to:
+  /// **'Opus – more accurate'**
+  String get photoModelOpus;
+
+  /// No description provided for @photoAnalyzeAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'ANALYZE THIS PHOTO AGAIN'**
+  String get photoAnalyzeAgain;
+
+  /// No description provided for @photoModelUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognized with: {model}'**
+  String photoModelUsed(String model);
+
   /// No description provided for @mealPhotoErrNotConfigured.
   ///
   /// In en, this message translates to:

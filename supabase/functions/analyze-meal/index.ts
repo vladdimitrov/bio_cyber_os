@@ -7,7 +7,12 @@ import { betaZodOutputFormat } from "npm:@anthropic-ai/sdk@1.25.0/helpers/beta/z
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 import { z } from "npm:zod@4.6.7";
 
-const MODEL = "claude-opus-5-6";
+// The app sends a name from this list, never a model ID, so nobody can pick a
+// more expensive model.
+const MODELS = {
+  haiku: "claude-haiku-5-5", // about 40 times cheaper per token
+  opus: "claude-opus-5-6",
+} as const;
 const MAX_BASE64_CHARS = 6_000_000;
 
 const HandSize = z.object({
@@ -41,6 +46,7 @@ const Body = z.object({
   mode: z.enum(["hand", "meal"]),
   image: z.string().min(100).max(MAX_BASE64_CHARS),
   locale: z.enum(["bg", "en"]).default("bg"),
+  model: z.enum(["haiku", "opus"]).default("haiku"),
   hand: z.object({
     index_finger_length_cm: z.number().min(3).max(15).nullish(),
     middle_finger_length_cm: z.number().min(3).max(15).nullish(),
@@ -118,6 +124,8 @@ async function handler(req: Request): Promise<Response> {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(400, "bad_request");
   const { mode, image, locale, hand } = parsed.data;
+  // A hand is measured once and affects every later estimate.
+  const model = mode === "hand" ? "opus" : parsed.data.model;
   const media = mediaType(image);
   if (!media) return fail(400, "bad_image");
 
@@ -140,12 +148,15 @@ async function handler(req: Request): Promise<Response> {
     },
     { type: "text" as const, text },
   ];
-  // "default" re-runs a request that a safety filter declined on another model.
   const common = {
-    model: MODEL,
+    model: MODELS[model],
     max_tokens: 12_000,
-    betas: ["server-side-fallback-2026-07-01" as const],
-    fallbacks: "default" as const,
+    // Re-runs a request that a safety filter declined on another model. Haiku
+    // has no such fallback.
+    ...(model === "haiku" ? {} : {
+      betas: ["server-side-fallback-2026-07-01" as const],
+      fallbacks: "default" as const,
+    }),
   };
 
   try {
