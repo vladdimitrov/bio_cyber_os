@@ -11,4 +11,4 @@ Test the migration in staging first, then verify both a barcode product with a c
 
 ## Generated food illustrations
 
-The two bundled 4×4 image atlases provide 32 AI-generated generic food illustrations. Exact Bulgarian/English names are mapped in the client. A real or private photo takes priority; branded/barcoded items, unmatched food names, recipes, drugs and supplements are never assigned a generated image. Illustrations are labeled and are not written to the database.
+The two bundled 4×4 image atlases provide 32 AI-generated generic food illustrations. Exact Bulgarian/English names are mapped in the client. A real or private photo takes priority; branded/barcoded items, unmatched food names, recipes, drugs and supplements are never assigned a generated image. Illustrations have a source tooltip on the thumbnail (long-press or hover) rather than a persistent badge, and are not written to the database.
