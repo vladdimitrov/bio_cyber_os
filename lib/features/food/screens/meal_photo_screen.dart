@@ -211,7 +211,7 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
   HandSize? _hand;
   List<_EditableItem>? _items;
   String _scale = 'none';
-  MealPhotoModel _model = MealPhotoModel.haiku;
+  MealPhotoModel _model = MealPhotoModel.opus;
 
   /// The model that produced the result on screen.
   MealPhotoModel? _usedModel;
