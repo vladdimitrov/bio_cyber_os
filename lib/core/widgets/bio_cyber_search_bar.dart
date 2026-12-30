@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-
 /// Semi-transparent search field aligned with Library / Bio-Cyber styling.
 class BioCyberSearchBar extends StatelessWidget {
   const BioCyberSearchBar({
@@ -16,14 +14,16 @@ class BioCyberSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final String hintText;
   final ValueChanged<String>? onChanged;
+
   /// Optional trailing control (e.g. barcode scan).
   final Widget? suffix;
+
   /// When true, shows a small spinner beside the suffix (barcode lookup in progress).
   final bool isLookupBusy;
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00F3FF);
+    final accent = Theme.of(context).colorScheme.primary;
     Widget? suffixIcon;
     if (isLookupBusy && suffix != null) {
       suffixIcon = Row(
@@ -34,7 +34,7 @@ class BioCyberSearchBar extends StatelessWidget {
             height: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: AppColors.cyberGold.withValues(alpha: 0.9),
+              color: accent.withValues(alpha: 0.9),
             ),
           ),
           const SizedBox(width: 6),
@@ -49,7 +49,7 @@ class BioCyberSearchBar extends StatelessWidget {
           height: 18,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: AppColors.cyberGold.withValues(alpha: 0.9),
+            color: accent.withValues(alpha: 0.9),
           ),
         ),
       );
@@ -60,46 +60,26 @@ class BioCyberSearchBar extends StatelessWidget {
     return TextField(
       controller: controller,
       onChanged: onChanged,
-      style: const TextStyle(
-        color: cyan,
-        fontFamily: 'monospace',
-        fontSize: 13,
-        letterSpacing: 0.5,
-      ),
-      cursorColor: AppColors.cyberGold,
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: TextStyle(
-          color: cyan.withValues(alpha: 0.32),
-          fontFamily: 'monospace',
-          letterSpacing: 0.6,
-        ),
-        isDense: true,
-        filled: true,
-        fillColor: const Color(0x1400F3FF),
-        prefixIcon: Icon(
-          Icons.search,
-          color: AppColors.cyberGold.withValues(alpha: 0.88),
-          size: 22,
-        ),
-        suffixIcon: suffixIcon == null
-            ? null
-            : Padding(
-                padding: const EdgeInsetsDirectional.only(end: 4),
-                child: suffixIcon,
-              ),
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: cyan.withValues(alpha: 0.22), width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(
-            color: AppColors.cyberGold.withValues(alpha: 0.55),
-            width: 1.2,
-          ),
-        ),
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon:
+            suffixIcon ??
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? const SizedBox.shrink()
+                  : IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).deleteButtonTooltip,
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        controller.clear();
+                        onChanged?.call('');
+                      },
+                    ),
+            ),
       ),
     );
   }

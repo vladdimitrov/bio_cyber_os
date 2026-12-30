@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'open_food_facts_service.dart';
+import 'product_photo.dart';
 
 /// Mirrors library barcode tabs for conditional OpenFDA / DSLD lookups.
 enum GlobalBarcodeLibraryTab { ingredients, supplements, medications }
@@ -14,6 +15,8 @@ class GlobalCatalogProduct {
   final String sourceLabel;
   final String name;
   final String? brand;
+  final String? imageUrl;
+
   /// Combined text used for protocol keyword scan and persistence.
   final String ingredientsSearchText;
   final double calories;
@@ -26,6 +29,7 @@ class GlobalCatalogProduct {
     required this.sourceLabel,
     required this.name,
     required this.brand,
+    this.imageUrl,
     required this.ingredientsSearchText,
     required this.calories,
     required this.proteins,
@@ -40,6 +44,7 @@ class GlobalCatalogProduct {
       'source_label': sourceLabel,
       'name': name,
       'brand': brand ?? '',
+      'image_url': imageUrl,
       'ingredients_text': ingredientsSearchText,
       'calories': calories,
       'proteins': proteins,
@@ -58,6 +63,7 @@ class GlobalCatalogProduct {
       sourceLabel: 'Open Food Facts',
       name: name,
       brand: brand.isEmpty ? null : brand,
+      imageUrl: catalogPhotoUrl(m['image_url']),
       ingredientsSearchText: ing,
       calories: _asDouble(m['calories']),
       proteins: _asDouble(m['proteins']),
@@ -85,7 +91,9 @@ class GlobalBarcodeLookupService {
     if (code.isEmpty) return null;
 
     final offMap = await OpenFoodFactsService.fetchByBarcode(code);
-    final off = offMap == null ? null : GlobalCatalogProduct.fromOpenFoodFactsMap(offMap);
+    final off = offMap == null
+        ? null
+        : GlobalCatalogProduct.fromOpenFoodFactsMap(offMap);
     if (off != null) return off;
 
     if (tab == GlobalBarcodeLibraryTab.medications) {
@@ -101,13 +109,16 @@ class GlobalBarcodeLookupService {
     return null;
   }
 
-  static Future<GlobalCatalogProduct?> _openFdaByProductCode(String code) async {
+  static Future<GlobalCatalogProduct?> _openFdaByProductCode(
+    String code,
+  ) async {
     final digits = code.replaceAll(RegExp(r'\D'), '');
     final queries = <String>{
       'openfda.upc:$code',
       if (digits.isNotEmpty) 'openfda.upc:$digits',
       if (digits.length == 12) 'openfda.upc:0$digits',
-      if (digits.length == 13 && digits.startsWith('0')) 'openfda.upc:${digits.substring(1)}',
+      if (digits.length == 13 && digits.startsWith('0'))
+        'openfda.upc:${digits.substring(1)}',
     };
 
     for (final q in queries) {
@@ -119,10 +130,7 @@ class GlobalBarcodeLookupService {
 
   static Future<GlobalCatalogProduct?> _openFdaRequest(String search) async {
     final uri = Uri.parse('https://api.fda.gov/drug/label.json').replace(
-      queryParameters: <String, String>{
-        'search': search,
-        'limit': '1',
-      },
+      queryParameters: <String, String>{'search': search, 'limit': '1'},
     );
     try {
       final res = await http.get(uri).timeout(const Duration(seconds: 14));
@@ -142,7 +150,9 @@ class GlobalBarcodeLookupService {
 
   static GlobalCatalogProduct? _parseOpenFdaLabel(Map<String, dynamic> label) {
     final openfda = label['openfda'];
-    final of = (openfda is Map<String, dynamic>) ? openfda : const <String, dynamic>{};
+    final of = (openfda is Map<String, dynamic>)
+        ? openfda
+        : const <String, dynamic>{};
 
     String firstStrList(String key) {
       final v = of[key];
@@ -186,7 +196,9 @@ class GlobalBarcodeLookupService {
     );
   }
 
-  static Future<GlobalCatalogProduct?> _nihDsldByBarcodeOrSearch(String code) async {
+  static Future<GlobalCatalogProduct?> _nihDsldByBarcodeOrSearch(
+    String code,
+  ) async {
     // The catalog searches label text, not barcodes, so its best hit may be a
     // different product. Only a label that carries this barcode counts.
     for (final id in await _dsldSearchIds(code)) {
@@ -201,9 +213,8 @@ class GlobalBarcodeLookupService {
   /// number into EAN-13 or GTIN-14.
   @visibleForTesting
   static bool isSameBarcode(dynamic printed, String scanned) {
-    String digits(String s) => s
-        .replaceAll(RegExp(r'\D'), '')
-        .replaceFirst(RegExp(r'^0+'), '');
+    String digits(String s) =>
+        s.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
     final a = digits((printed ?? '').toString());
     return a.length >= 6 && a == digits(scanned);
   }

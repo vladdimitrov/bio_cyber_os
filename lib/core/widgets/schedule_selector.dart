@@ -1,3 +1,4 @@
+import 'cyber_panel.dart';
 import 'package:flutter/material.dart';
 
 /// Immutable set of selections emitted by [ScheduleSelector].
@@ -139,13 +140,8 @@ class _ScheduleSelectorState extends State<ScheduleSelector> {
     final sel = widget.selection;
     final sortedDates = sel.specificDates.toList()..sort();
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: BoxDecoration(
-        color: const Color(0x0DFFD700),
-        border: Border.all(color: gold, width: 1.2),
-      ),
+    return CyberPanel(
+      padding: const EdgeInsets.all(12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -173,7 +169,10 @@ class _ScheduleSelectorState extends State<ScheduleSelector> {
           TextField(
             controller: _daysCtrl,
             keyboardType: TextInputType.number,
-            style: const TextStyle(color: Colors.white, fontFamily: 'monospace'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontFamily: 'monospace',
+            ),
             decoration: const InputDecoration(
               isDense: true,
               labelText: 'Number of days',
@@ -271,9 +270,7 @@ class _ScheduleSelectorState extends State<ScheduleSelector> {
                     onDeleted: () {
                       final next = Set<DateTime>.from(sel.specificDates)
                         ..remove(d);
-                      widget.onChanged(
-                        sel.copyWith(specificDates: next),
-                      );
+                      widget.onChanged(sel.copyWith(specificDates: next));
                     },
                   ),
               ],
@@ -296,9 +293,7 @@ class _ScheduleSelectorState extends State<ScheduleSelector> {
 
   static String _summaryLine(ScheduleSelection sel, DateTime baseDate) {
     final count = sel.resolveDates(baseDate).length;
-    return count == 1
-        ? 'Will create 1 record.'
-        : 'Will create $count records.';
+    return count == 1 ? 'Will create 1 record.' : 'Will create $count records.';
   }
 
   static String _shortWeekday(int iso) {
@@ -309,8 +304,18 @@ class _ScheduleSelectorState extends State<ScheduleSelector> {
 
 String _shortDate(DateTime d) {
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${months[d.month - 1]} ${d.day.toString().padLeft(2, '0')}';
 }
@@ -488,8 +493,7 @@ class _MultiDatePickerDialogState extends State<_MultiDatePickerDialog> {
                           side: BorderSide(color: cyan, width: 1),
                         ),
                         deleteIconColor: cyan,
-                        onDeleted: () =>
-                            setState(() => _selected.remove(d)),
+                        onDeleted: () => setState(() => _selected.remove(d)),
                       ),
                   ],
                 ),

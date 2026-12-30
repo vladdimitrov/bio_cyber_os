@@ -1,3 +1,5 @@
+import '../../../core/services/product_photo.dart';
+import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -890,57 +892,6 @@ class _IntakeEntry {
 typedef _IntakeRowBuilder =
     Widget Function(BuildContext context, _IntakeEntry entry, bool showDetails);
 
-class _IntakeNotchedFramePainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-  final double notchWidth;
-  final double notchCenterX;
-
-  _IntakeNotchedFramePainter({
-    required this.color,
-    required this.strokeWidth,
-    required this.notchWidth,
-    required this.notchCenterX,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
-
-    final r = Rect.fromLTWH(0, 0, size.width, size.height);
-    final leftNotch = (notchCenterX - notchWidth / 2).clamp(
-      6.0,
-      size.width - 6.0,
-    );
-    final rightNotch = (notchCenterX + notchWidth / 2).clamp(
-      6.0,
-      size.width - 6.0,
-    );
-
-    canvas.drawLine(const Offset(0, 0), Offset(leftNotch, 0), p);
-    canvas.drawLine(Offset(rightNotch, 0), Offset(size.width, 0), p);
-    canvas.drawLine(const Offset(0, 0), Offset(0, size.height), p);
-    canvas.drawLine(Offset(size.width, 0), Offset(size.width, size.height), p);
-    canvas.drawLine(Offset(0, size.height), Offset(size.width, size.height), p);
-
-    final glow = Paint()
-      ..color = color.withValues(alpha: 0.14)
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(r.deflate(1.0), glow);
-  }
-
-  @override
-  bool shouldRepaint(covariant _IntakeNotchedFramePainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.notchWidth != notchWidth ||
-        oldDelegate.notchCenterX != notchCenterX;
-  }
-}
-
 class _IntakeDualMacroBar extends StatelessWidget {
   final String label;
   final double consumed, prognostic, target;
@@ -988,173 +939,63 @@ class _IntakeSlotSectionState extends State<_IntakeSlotSection> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF070B12);
-    const cyan = Color(0xFF00E5E8);
     final l10n = AppLocalizations.of(context)!;
     final entries = widget.entries;
     final planned = entries.where((e) => !e.isTaken).toList();
     final consumed = entries.where((e) => e.isTaken).toList();
-
-    const titleNeon = Color(0xFF00E5E8);
-    final titleStyle = const TextStyle(
-      color: titleNeon,
-
-      fontWeight: FontWeight.bold,
-      letterSpacing: 1.4,
-      fontSize: 16,
-    );
-    final tp = TextPainter(
-      text: TextSpan(text: widget.title.toUpperCase(), style: titleStyle),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final notchW = tp.width + 26 + 52;
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: widget.onPlanSlot,
-        splashColor: const Color(0xFF243340),
-        highlightColor: Colors.transparent,
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final w = c.maxWidth;
-            final notchCenterX = w / 2;
-            return CustomPaint(
-              painter: _IntakeNotchedFramePainter(
-                color: cyan,
-                strokeWidth: 1,
-                notchWidth: notchW.clamp(80.0, w - 16),
-                notchCenterX: notchCenterX,
-              ),
-              child: Container(
-                color: bg,
-                padding: const EdgeInsets.fromLTRB(12, 26, 12, 12),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: -24,
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          color: bg,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                widget.title.toUpperCase(),
-                                style: titleStyle,
-                              ),
-                              const SizedBox(width: 6),
-                              IconButton(
-                                onPressed: () =>
-                                    setState(() => _detailed = !_detailed),
-                                style: IconButton.styleFrom(
-                                  minimumSize: const Size(52, 52),
-                                  padding: const EdgeInsets.all(13),
-                                  tapTargetSize: MaterialTapTargetSize.padded,
-                                ),
-                                constraints: const BoxConstraints(
-                                  minWidth: 52,
-                                  minHeight: 52,
-                                ),
-                                iconSize: 26,
-                                icon: Icon(
-                                  _detailed
-                                      ? Icons.visibility_off
-                                      : Icons.visibility,
-                                  size: 26,
-                                  color: _detailed
-                                      ? AppColors.cyberGold.withValues(
-                                          alpha: 0.75,
-                                        )
-                                      : AppColors.cyberGold,
-                                ),
-                                tooltip: _detailed
-                                    ? 'Hide details'
-                                    : 'Show details',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    DefaultTextStyle(
-                      style: const TextStyle(
-                        color: Color(0xFFE6EDF3),
-
-                        letterSpacing: 0.4,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 6),
-                          if (_detailed) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              'Planned: ${planned.length}  |  Logged: ${consumed.length}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                          ],
-                          const SizedBox(height: 10),
-                          if (entries.isEmpty)
-                            Text(
-                              l10n.fuelNoItemsBlock,
-                              style: const TextStyle(
-                                color: Color(0xFF8A9BAD),
-
-                                fontSize: 11,
-                                height: 1.3,
-                              ),
-                            )
-                          else ...[
-                            if (planned.isNotEmpty) ...[
-                              Text(
-                                l10n.plannedUpper,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.0,
-                                  color: Color(0xFF88CCFF),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              for (final e in planned)
-                                widget.buildRow(context, e, _detailed),
-                              if (consumed.isNotEmpty)
-                                const SizedBox(height: 8),
-                            ],
-                            if (consumed.isNotEmpty) ...[
-                              Text(
-                                l10n.consumedUpper,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.0,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              for (final e in consumed)
-                                widget.buildRow(context, e, _detailed),
-                            ],
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
+      child: CyberTimeline(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.schedule,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Text('${consumed.length}/${entries.length}'),
+                IconButton(
+                  onPressed: widget.onPlanSlot,
+                  icon: const Icon(Icons.add_circle_outline),
+                  tooltip: cyberTr(context, "Add", "Добави"),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _detailed = !_detailed),
+                  icon: Icon(_detailed ? Icons.expand_less : Icons.expand_more),
+                  tooltip: cyberTr(context, 'Details', 'Подробности'),
+                ),
+              ],
+            ),
+            if (entries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(l10n.fuelNoItemsBlock),
               ),
-            );
-          },
+            if (planned.isNotEmpty) ...[
+              Text(
+                l10n.plannedUpper,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+              for (final e in planned) widget.buildRow(context, e, _detailed),
+            ],
+            if (consumed.isNotEmpty) ...[
+              const Divider(),
+              Text(
+                l10n.consumedUpper,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+              for (final e in consumed) widget.buildRow(context, e, _detailed),
+            ],
+          ],
         ),
       ),
     );
@@ -1216,10 +1057,6 @@ class _IntakeItemRow extends StatelessWidget {
       }
     }();
 
-    final titleLine = planned
-        ? '$timeLabel — ${loc.planTag} ${entry.name}${dose.isNotEmpty ? ' ($dose)' : ''}'
-        : '$timeLabel — ${entry.name}${dose.isNotEmpty ? ' ($dose)' : ''}';
-
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -1239,24 +1076,36 @@ class _IntakeItemRow extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        titleLine,
+                        entry.name,
                         style: const TextStyle(fontSize: 14),
                       ),
                     ),
-                    if (missed) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        loc.missed,
-                        style: const TextStyle(
-                          color: Colors.red,
-
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.8,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
                   ],
+                ),
+                Text(
+                  [
+                    timeLabel,
+                    dose,
+                  ].where((text) => text.isNotEmpty).join(' · '),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                CyberStatusChip(
+                  label: missed
+                      ? loc.missed
+                      : planned
+                      ? loc.plannedUpper
+                      : loc.consumedUpper,
+                  color: missed
+                      ? Colors.redAccent
+                      : planned
+                      ? Colors.lightBlueAccent
+                      : Colors.greenAccent,
+                  icon: missed
+                      ? Icons.error_outline
+                      : planned
+                      ? Icons.schedule
+                      : Icons.check,
                 ),
                 if (showDetails) ...[
                   const SizedBox(height: 2),
@@ -1699,6 +1548,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
   int _requestId = 0;
   bool _barcodeBusy = false;
   String? _pendingBarcode;
+  String? _pendingPhotoUrl, _pendingPhotoName;
 
   @override
   void initState() {
@@ -1788,6 +1638,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
         final payload = <String, dynamic>{
           'name': name,
           'user_id': uid,
+          if (_pendingPhotoUrl != null && _pendingPhotoName == name)
+            'image_url': _pendingPhotoUrl,
           if ((_pendingBarcode ?? '').trim().isNotEmpty)
             'barcode': _pendingBarcode,
         };
@@ -1796,6 +1648,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
         final payload = <String, dynamic>{
           'name': name,
           'user_id': uid,
+          if (_pendingPhotoUrl != null && _pendingPhotoName == name)
+            'image_url': _pendingPhotoUrl,
           if ((_pendingBarcode ?? '').trim().isNotEmpty)
             'barcode': _pendingBarcode,
         };
@@ -1803,6 +1657,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
       }
       if (!mounted) return;
       _pendingBarcode = null;
+      _pendingPhotoName = _pendingPhotoUrl = null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1821,6 +1676,7 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
 
   Future<void> _scanBarcode() async {
     if (_barcodeBusy) return;
+    _pendingPhotoName = _pendingPhotoUrl = null;
     // Code only: own library first, then the lookup below.
     final res = await BarcodeScannerScreen.pushForResult(
       context,
@@ -1884,6 +1740,8 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
         final name = (off['name'] ?? '').toString().trim();
         if (name.isNotEmpty) {
           _pendingBarcode = code;
+          _pendingPhotoName = name;
+          _pendingPhotoUrl = catalogPhotoUrl(off['image_url']);
           _controller.text = name;
           _applyFilter(name);
           if (!mounted) return;
