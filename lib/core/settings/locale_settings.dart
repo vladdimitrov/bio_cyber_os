@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'profile_sync.dart';
+
 enum AppLanguagePreference { system, english, bulgarian }
 
 /// Persists optional locale override; `null` [locale] means follow the device.
@@ -38,6 +40,36 @@ class LocaleSettings {
     }
   }
 
+  static const _column = 'selected_language';
+
+  static String get _code => switch (_preference) {
+    AppLanguagePreference.system => '',
+    AppLanguagePreference.english => 'en',
+    AppLanguagePreference.bulgarian => 'bg',
+  };
+
+  /// The user's own choice: applied now and kept in their profile.
+  static Future<void> choose(AppLanguagePreference pref) async {
+    await setPreference(pref);
+    await ProfileSync.push(_column, _code);
+  }
+
+  /// The value from the user's profile. Null means never chosen there; an
+  /// empty text means "follow the phone".
+  static Future<void> applyRemote(dynamic raw) async {
+    if (await ProfileSync.isPending(_column)) {
+      await ProfileSync.push(_column, _code);
+      return;
+    }
+    if (raw == null) return;
+    await setPreference(switch (raw.toString().trim().toLowerCase()) {
+      'bg' => AppLanguagePreference.bulgarian,
+      'en' => AppLanguagePreference.english,
+      _ => AppLanguagePreference.system,
+    });
+  }
+
+  /// Applies [pref] on this phone only.
   static Future<void> setPreference(AppLanguagePreference pref) async {
     _preference = pref;
     switch (pref) {

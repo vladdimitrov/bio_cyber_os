@@ -12,9 +12,12 @@ import 'package:bio_cyber_os/l10n/app_localizations.dart';
 import '../../../core/reports/analytics_models.dart';
 import '../../../core/reports/analytics_repository.dart';
 import '../../../core/reports/pdf_export_service.dart';
+import '../../../core/util/app_day.dart';
 
 class AnalyticsScreen extends StatefulWidget {
-  const AnalyticsScreen({super.key});
+  const AnalyticsScreen({super.key, this.isActive = true});
+
+  final bool isActive;
 
   @override
   State<AnalyticsScreen> createState() => _AnalyticsScreenState();
@@ -36,6 +39,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   bool _vitalsUnavailable = false;
 
   bool _loading = false;
+  int _requestId = 0;
   String? _error;
 
   @override
@@ -45,13 +49,40 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     _tabController = TabController(length: 4, vsync: this);
     final now = DateTime.now();
     _rangeEnd = DateTime(now.year, now.month, now.day);
-    _rangeStart = _rangeEnd.subtract(const Duration(days: 6));
+    _rangeStart = DateTime(now.year, now.month, now.day - 6);
     _dailyExportDate = _rangeEnd;
-    _loadAll();
+    if (widget.isActive) _loadAll();
+    AppDay.today.addListener(_onNewDay);
+  }
+
+  @override
+  void didUpdateWidget(covariant AnalyticsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Entries may have changed on the other screens.
+    if (widget.isActive && !oldWidget.isActive) _loadAll();
+  }
+
+  /// Moves a range that ended "today" along with the day, keeping its length.
+  void _onNewDay() {
+    if (!mounted) return;
+    final exportDay = AppDay.rollover(_dailyExportDate);
+    final end = AppDay.rollover(_rangeEnd);
+    if (exportDay != null) setState(() => _dailyExportDate = exportDay);
+    if (end == null) return;
+    int utcDay(DateTime d) =>
+        DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay;
+    final days = utcDay(_rangeEnd) - utcDay(_rangeStart);
+    setState(() {
+      _rangeEnd = end;
+      _rangeStart = DateTime(end.year, end.month, end.day - days);
+    });
+    if (widget.isActive) _loadAll();
   }
 
   @override
   void dispose() {
+    AppDay.today.removeListener(_onNewDay);
     _tabController.dispose();
     super.dispose();
   }
@@ -97,6 +128,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   }
 
   Future<void> _loadAll() async {
+    final request = ++_requestId;
     setState(() {
       _loading = true;
       _error = null;
@@ -146,7 +178,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
       } catch (_) {
         vitalsUnavailable = true;
       }
-      if (!mounted) return;
+      if (!mounted || request != _requestId) return;
       setState(() {
         _vitals = vitals;
         _vitalsUnavailable = vitalsUnavailable;
@@ -156,7 +188,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _requestId) return;
       setState(() {
         _loading = false;
         _error = e.toString();
@@ -824,6 +856,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
       backgroundColor: bg,
       appBar: AppBar(
         title: Text(l10n.screenReports),
+        actions: [
+          IconButton(
+            onPressed: _loading || uid == null ? null : _loadAll,
+            tooltip: l10n.refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,

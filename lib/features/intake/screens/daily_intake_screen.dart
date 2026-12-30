@@ -14,12 +14,14 @@ import '../../../core/widgets/cyber_panel.dart';
 import '../../../core/widgets/cyber_date_strip.dart';
 import '../../../core/widgets/cyber_progress.dart';
 import '../../../core/notifications/notification_service.dart';
-import '../../../core/notifications/vitality_notification_copy.dart';
+import '../../../core/notifications/reminder_sync.dart';
 import '../../../core/services/open_food_facts_service.dart';
 import '../../../core/supabase_error_message.dart';
 import '../../../core/supabase_log_date.dart';
 import '../../../core/widgets/reminder_section.dart';
+import '../../../core/util/app_day.dart';
 import '../../../core/widgets/schedule_selector.dart';
+import '../../../core/widgets/undo_delete.dart';
 import '../../food/screens/barcode_scanner_screen.dart';
 
 enum _IntakeType { supplement, medication }
@@ -54,6 +56,9 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
   List<_IntakeEntry> _entries = const [];
   StreamSubscription<AuthState>? _sub;
 
+  /// Removed from the list, but still in the database until UNDO expires.
+  final Set<String> _deleting = {};
+
   /// When false, INTAKE ADHERENCE macro bars are hidden.
   bool _isAdherenceExpanded = false;
   int _intakeFilter = 0;
@@ -75,10 +80,19 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
       if (!mounted) return;
       _fetch();
     });
+    AppDay.today.addListener(_onNewDay);
+  }
+
+  void _onNewDay() {
+    final next = AppDay.rollover(_selectedDay);
+    if (next == null || !mounted) return;
+    setState(() => _selectedDay = next);
+    _fetch();
   }
 
   @override
   void dispose() {
+    AppDay.today.removeListener(_onNewDay);
     _sub?.cancel();
     super.dispose();
   }
@@ -129,6 +143,7 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
       final supp = results[0];
       final meds = results[1];
       final merged = [...supp, ...meds]
+        ..removeWhere((e) => _deleting.contains(e.logKey))
         ..sort((a, b) => a.sortIsoUtc.compareTo(b.sortIsoUtc));
 
       if (!mounted) return;
@@ -151,7 +166,7 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
     final data = await _client
         .from('daily_logs')
         .select(
-          'id,created_at,scheduled_at,taken_at,is_taken,amount_grams,unit,schedule_block,notes,supplement_id,supplements(name)',
+          'id,created_at,scheduled_at,taken_at,is_taken,amount_grams,unit,schedule_block,notes,reminder_at,reminder_offset_minutes,supplement_id,supplements(name)',
         )
         .eq('user_id', uid)
         .gte('created_at', bounds.gte)
@@ -182,6 +197,9 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
           takenIsoUtc: (r['taken_at'] ?? '').toString(),
           isTaken: _asBool(r['is_taken']),
           sortIsoUtc: (r['scheduled_at'] ?? r['created_at'] ?? '').toString(),
+          reminderAt: DateTime.tryParse((r['reminder_at'] ?? '').toString()),
+          reminderOffsetMinutes: (r['reminder_offset_minutes'] as num?)
+              ?.toInt(),
         ),
       );
     }
@@ -191,7 +209,7 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
   Future<List<_IntakeEntry>> _fetchMedicationLogs(String uid) async {
     final bounds = supabaseLocalDayUtcBounds(_selectedDay);
     const sel =
-        'id,created_at,scheduled_at,taken_at,is_taken,dose_amount,unit_type,schedule_block,notes,medication_id,medications(name)';
+        'id,created_at,scheduled_at,taken_at,is_taken,dose_amount,unit_type,schedule_block,notes,reminder_at,reminder_offset_minutes,medication_id,medications(name)';
     final byId = <String, Map<String, dynamic>>{};
 
     Future<void> mergeFrom(String column) async {
@@ -239,6 +257,9 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
           takenIsoUtc: (r['taken_at'] ?? '').toString(),
           isTaken: _asBool(r['is_taken']),
           sortIsoUtc: (r['scheduled_at'] ?? r['created_at'] ?? '').toString(),
+          reminderAt: DateTime.tryParse((r['reminder_at'] ?? '').toString()),
+          reminderOffsetMinutes: (r['reminder_offset_minutes'] as num?)
+              ?.toInt(),
         ),
       );
     }
@@ -260,12 +281,7 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
           .toList(growable: false);
     });
 
-    if (next) {
-      final key = e.type == _IntakeType.supplement
-          ? 'daily_logs:${e.id}'
-          : 'medication_logs:${e.id}';
-      await NotificationService.cancelByKey(key);
-    }
+    if (next) await NotificationService.cancelByKey(e.logKey);
 
     try {
       if (e.type == _IntakeType.supplement) {
@@ -285,6 +301,8 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
       // revert with best-effort reload
       if (mounted) await _fetch();
     }
+    // Restores the reminder when a dose is unmarked before its time.
+    unawaited(ReminderSync.sync());
   }
 
   Future<void> _deleteWithUndo(_IntakeEntry e) async {
@@ -293,73 +311,44 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
     if (uid == null) return;
     final messenger = ScaffoldMessenger.of(context);
 
-    final idx = _entries.indexWhere((x) => x.id == e.id);
-    if (idx < 0) return;
-    final removed = e;
-
     setState(() {
-      final next = _entries.toList(growable: true);
-      next.removeAt(idx);
-      _entries = next;
+      _deleting.add(e.logKey);
+      _entries = _entries
+          .where((x) => x.logKey != e.logKey)
+          .toList(growable: false);
     });
 
-    var undone = false;
-    final controller = messenger.showSnackBar(
-      SnackBar(
-        content: Text('Deleted "${e.name}".'),
-        action: SnackBarAction(
-          label: 'UNDO',
-          onPressed: () {
-            undone = true;
-            if (!mounted) return;
-            setState(() {
-              final next = _entries.toList(growable: true);
-              final insertAt = idx.clamp(0, next.length);
-              next.insert(insertAt, removed);
-              _entries = next;
-            });
-          },
-        ),
-      ),
+    await deleteWithUndo(
+      messenger: messenger,
+      message: 'Deleted "${e.name}".',
+      undoLabel: context.l10n.snackUndo,
+      restore: () {
+        _deleting.remove(e.logKey);
+        if (mounted) _fetch();
+      },
+      delete: () async {
+        try {
+          await _client
+              .from(e.table)
+              .delete()
+              .eq('id', e.id)
+              .eq('user_id', uid);
+          await NotificationService.cancelByKey(e.logKey);
+          unawaited(ReminderSync.sync());
+        } catch (err) {
+          _deleting.remove(e.logKey);
+          if (!mounted) return;
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(supabaseWriteErrorMessage(err)),
+              backgroundColor: Colors.redAccent,
+              showCloseIcon: true,
+            ),
+          );
+          await _fetch();
+        }
+      },
     );
-
-    final reason = await controller.closed;
-    if (!mounted) return;
-    if (undone || reason == SnackBarClosedReason.action) return;
-
-    try {
-      if (removed.type == _IntakeType.supplement) {
-        await _client
-            .from('daily_logs')
-            .delete()
-            .eq('id', removed.id)
-            .eq('user_id', uid);
-        await NotificationService.cancelByKey('daily_logs:${removed.id}');
-      } else {
-        await _client
-            .from('medication_logs')
-            .delete()
-            .eq('id', removed.id)
-            .eq('user_id', uid);
-        await NotificationService.cancelByKey('medication_logs:${removed.id}');
-      }
-    } catch (err) {
-      // Restore row if delete failed.
-      if (!mounted) return;
-      setState(() {
-        final next = _entries.toList(growable: true);
-        final insertAt = idx.clamp(0, next.length);
-        next.insert(insertAt, removed);
-        _entries = next;
-      });
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(supabaseWriteErrorMessage(err)),
-          backgroundColor: Colors.redAccent,
-          showCloseIcon: true,
-        ),
-      );
-    }
   }
 
   Future<void> _editEntry(_IntakeEntry e) async {
@@ -372,7 +361,9 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return;
 
-    final day = _selectedDay;
+    // The entry's own day: the screen may have moved to a new one meanwhile.
+    final oldSlot = DateTime.tryParse(e.scheduledIsoUtc)?.toLocal();
+    final day = oldSlot ?? _selectedDay;
     final scheduledLocal = DateTime(
       day.year,
       day.month,
@@ -381,6 +372,12 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
       picked.time.minute,
     );
     final scheduledIsoUtc = scheduledLocal.toUtc().toIso8601String();
+    final reminder = movedReminder(
+      reminder: e.reminderAt,
+      offsetMinutes: e.reminderOffsetMinutes,
+      oldSlot: oldSlot,
+      newSlot: scheduledLocal,
+    );
 
     // Optimistic local update.
     setState(() {
@@ -410,6 +407,8 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
           'notes': picked.notes,
           'scheduled_at': scheduledIsoUtc,
           'created_at': scheduledIsoUtc,
+          if (reminder != null)
+            'reminder_at': reminder.toUtc().toIso8601String(),
         };
         await _client
             .from('daily_logs')
@@ -425,6 +424,8 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
           'notes': picked.notes,
           'scheduled_at': scheduledIsoUtc,
           'created_at': scheduledIsoUtc,
+          if (reminder != null)
+            'reminder_at': reminder.toUtc().toIso8601String(),
         };
         await _client
             .from('medication_logs')
@@ -433,6 +434,7 @@ class _DailyIntakeScreenState extends State<DailyIntakeScreen> {
             .eq('user_id', uid);
       }
 
+      unawaited(ReminderSync.sync());
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -836,6 +838,12 @@ class _IntakeEntry {
   final String takenIsoUtc;
   final bool isTaken;
   final String sortIsoUtc;
+  final DateTime? reminderAt;
+  final int? reminderOffsetMinutes;
+
+  String get table =>
+      type == _IntakeType.supplement ? 'daily_logs' : 'medication_logs';
+  String get logKey => '$table:$id';
 
   const _IntakeEntry({
     required this.type,
@@ -849,6 +857,8 @@ class _IntakeEntry {
     required this.takenIsoUtc,
     required this.isTaken,
     required this.sortIsoUtc,
+    this.reminderAt,
+    this.reminderOffsetMinutes,
   });
 
   _IntakeEntry copyWith({
@@ -873,6 +883,8 @@ class _IntakeEntry {
       takenIsoUtc: takenIsoUtc ?? this.takenIsoUtc,
       isTaken: isTaken ?? this.isTaken,
       sortIsoUtc: sortIsoUtc ?? this.sortIsoUtc,
+      reminderAt: reminderAt,
+      reminderOffsetMinutes: reminderOffsetMinutes,
     );
   }
 }
@@ -1267,7 +1279,13 @@ class _EditPickDialogState extends State<_EditPickDialog> {
     const gold = AppColors.cyberGold;
     final isMed = widget.entry.type == _IntakeType.medication;
     final accent = isMed ? gold : cyan;
-    final units = isMed ? _medUnits : _suppUnits;
+    final listed = isMed ? _medUnits : _suppUnits;
+    // An entry may hold a unit that the list does not offer.
+    final saved = widget.entry.unit.trim();
+    final units = [
+      ...listed,
+      if (saved.isNotEmpty && !listed.contains(saved)) saved,
+    ];
     final loc = context.l10n;
 
     return AlertDialog(
@@ -1320,6 +1338,7 @@ class _EditPickDialogState extends State<_EditPickDialog> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _block,
                     items: _blocks
                         .map(
@@ -1373,6 +1392,7 @@ class _EditPickDialogState extends State<_EditPickDialog> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _unit,
                     items: units
                         .map((u) => DropdownMenuItem(value: u, child: Text(u)))
@@ -1774,29 +1794,16 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
 
     if (picked.reminder.enabled) {
       if (!mounted) return;
-      await NotificationService.requestPermissionIfNeeded(context);
+      await NotificationService.prepareForReminder(context);
     }
 
     if (!mounted) return;
     final nowReal = DateTime.now();
     final today = DateTime(nowReal.year, nowReal.month, nowReal.day);
     final isSupplement = item.type == _IntakeType.supplement;
-    final notifCategory = isSupplement
-        ? VitalityCalendarCategory.supplements
-        : VitalityCalendarCategory.medications;
-    final notifTitle = VitalityNotificationCopy.buildTitle(notifCategory);
-    final notifBody = VitalityNotificationCopy.buildBody(
-      category: notifCategory,
-      itemName: item.name,
-      amount: picked.amount,
-      unit: picked.unit,
-    );
-
     final table = isSupplement ? 'daily_logs' : 'medication_logs';
-    final itemTypeStr = isSupplement ? 'supplement' : 'medication';
 
     final payloads = <Map<String, dynamic>>[];
-    final reminders = <({DateTime? whenLocal, DateTime targetDate})>[];
 
     for (final d in picked.targetDates) {
       final dateOnly = DateTime(d.year, d.month, d.day);
@@ -1808,15 +1815,16 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
         picked.time.minute,
       );
       final scheduledIsoUtc = scheduledLocal.toUtc().toIso8601String();
-      final isToday = dateOnly.isAtSameMomentAs(today);
-      final takenNow = !picked.planOnly && isToday;
+      // A day to come can only be planned.
+      final takenNow = !picked.planOnly && !dateOnly.isAfter(today);
       final takenAtIso = takenNow
           ? scheduledLocal.toUtc().toIso8601String()
           : null;
 
       DateTime? reminderLocal;
       int? reminderOffsetMinutes;
-      if (picked.reminder.enabled) {
+      // A dose logged as taken needs no reminder.
+      if (picked.reminder.enabled && !takenNow) {
         if (picked.reminder.mode == ReminderMode.atConsumptionTime) {
           reminderLocal = scheduledLocal;
           reminderOffsetMinutes = 0;
@@ -1852,38 +1860,11 @@ class _CombinedLibrarySheetState extends State<_CombinedLibrarySheet> {
       }
 
       payloads.add(payload);
-      reminders.add((whenLocal: reminderLocal, targetDate: dateOnly));
     }
 
     try {
-      final inserted = await _client.from(table).insert(payloads).select('id');
-      final rows = (inserted as List).cast<Map<String, dynamic>>();
-
-      for (var i = 0; i < rows.length && i < reminders.length; i++) {
-        final r = reminders[i];
-        final when = r.whenLocal;
-        if (when == null) continue;
-        if (when.isBefore(DateTime.now())) continue;
-        final newId = (rows[i]['id'] ?? '').toString().trim();
-        if (newId.isEmpty) continue;
-        if (!mounted) return;
-        await NotificationService.scheduleByKey(
-          key: '$table:$newId',
-          title: notifTitle,
-          body: notifBody,
-          whenLocal: when,
-          payload: {
-            'item_type': itemTypeStr,
-            'item_id': newId,
-            'target_date': supabaseDateOnly(r.targetDate),
-          },
-          alarmItemName: item.name,
-          alarmAmount: VitalityNotificationCopy.formatAmountForDisplay(
-            picked.amount,
-          ),
-          alarmUnit: picked.unit,
-        );
-      }
+      await _client.from(table).insert(payloads);
+      unawaited(ReminderSync.sync());
 
       if (!mounted) return;
       widget.onLogged();
@@ -2217,9 +2198,15 @@ class _LogPickDialogState extends State<_LogPickDialog> {
     const cyan = Color(0xFF00E5E8);
     const gold = AppColors.cyberGold;
     final accent = widget.type == _IntakeType.medication ? gold : cyan;
-    final units = widget.type == _IntakeType.medication
+    final listed = widget.type == _IntakeType.medication
         ? _medUnits
         : _suppUnits;
+    // The library may hold a unit that the list does not offer.
+    final saved = (widget.unitPrefill ?? '').trim();
+    final units = [
+      ...listed,
+      if (saved.isNotEmpty && !listed.contains(saved)) saved,
+    ];
     final loc = context.l10n;
 
     return AlertDialog(
@@ -2330,6 +2317,7 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _block,
                     items: _blocks
                         .map(
@@ -2383,6 +2371,7 @@ class _LogPickDialogState extends State<_LogPickDialog> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _unit,
                     items: units
                         .map((u) => DropdownMenuItem(value: u, child: Text(u)))

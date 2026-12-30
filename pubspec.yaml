@@ -84,6 +84,8 @@ flutter:
     - assets/images/andr_ico.png
     - assets/images/food_illustrations_atlas.png
     - assets/images/food_illustrations_atlas_2.png
+    # Embedded in PDF reports; includes Cyrillic. Apache License 2.0.
+    - assets/fonts/
 
 flutter_launcher_icons:
   android: true

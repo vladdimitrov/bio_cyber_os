@@ -997,6 +997,23 @@ class AppLocalizationsBg extends AppLocalizations {
   String get mealPhotoLogPlan => 'ДОБАВИ В ПЛАНА';
 
   @override
+  String get photoModelLabel => 'Модел за разпознаване';
+
+  @override
+  String get photoModelHaiku => 'Haiku – евтин';
+
+  @override
+  String get photoModelOpus => 'Opus – по-точен';
+
+  @override
+  String get photoAnalyzeAgain => 'АНАЛИЗИРАЙ СЪЩАТА СНИМКА ОТНОВО';
+
+  @override
+  String photoModelUsed(String model) {
+    return 'Разпознато с: $model';
+  }
+
+  @override
   String get mealPhotoErrNotConfigured =>
       'Разпознаването по снимка още не е включено за приложението.';
 

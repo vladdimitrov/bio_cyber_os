@@ -38,6 +38,10 @@ class InAppReminderDispatcher {
     _pending.remove(key);
   }
 
+  static Future<void> cancelAll() async {
+    _pending.clear();
+  }
+
   static void _tick() {
     if (_pending.isEmpty) return;
     if (_showing) return;
