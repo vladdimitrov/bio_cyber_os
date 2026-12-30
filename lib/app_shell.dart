@@ -6,6 +6,7 @@ import 'features/analytics/screens/analytics_screen.dart';
 import 'features/command/screens/command_screen.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/cyber_theme_settings.dart';
+import 'core/util/app_day.dart';
 import 'core/widgets/cyber_panel.dart';
 import 'features/config/screens/settings_screen.dart';
 import 'features/fuel/screens/fuel_dashboard_screen.dart';
@@ -83,6 +84,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _navigate(int i) {
+    AppDay.check();
     setState(() {
       _index = i;
       if (i != 1) {
@@ -127,7 +129,7 @@ class _AppShellState extends State<AppShell> {
           ),
           const CheckInScreen(),
           _MoreScreen(onNavigate: _navigate),
-          const AnalyticsScreen(),
+          AnalyticsScreen(isActive: _index == 5),
           const LibraryScreen(),
           const SettingsScreen(),
         ],

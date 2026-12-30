@@ -261,16 +261,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final h = row['height_cm'];
       final w = row['weight_kg'];
       final a = row['age'];
-      final lang = (row['selected_language'] ?? '')
-          .toString()
-          .trim()
-          .toLowerCase();
-      final notifRaw = row['notifications_enabled'];
-      final notif = notifRaw is bool
-          ? notifRaw
-          : (notifRaw is num
-                ? notifRaw != 0
-                : (notifRaw?.toString().toLowerCase() == 'true'));
       final hCm = h is num ? h.toDouble() : double.tryParse('$h');
       final wKg = w is num ? w.toDouble() : double.tryParse('$w');
       final ageStr = a == null ? '' : '$a'.trim();
@@ -302,14 +292,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
 
       // Apply language + notifications from Supabase to app state/prefs.
-      if (lang == 'en') {
-        await LocaleSettings.setPreference(AppLanguagePreference.english);
-      } else if (lang == 'bg') {
-        await LocaleSettings.setPreference(AppLanguagePreference.bulgarian);
-      } else {
-        await LocaleSettings.setPreference(AppLanguagePreference.system);
-      }
-      await NotificationSettings.setEnabled(notif);
+      await ProfileSettings.applyRemotePreferences(row);
 
       if (mounted) {
         setState(() {
@@ -317,10 +300,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _notificationsEnabled = NotificationSettings.enabled.value;
         });
       }
-      debugPrint('DEBUG: Local Language saved: $lang');
-      debugPrint('DEBUG: Notifications Switch state: $notif');
-
-      if (mounted) setState(() {});
     } catch (_) {}
   }
 
@@ -817,6 +796,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             const SizedBox(height: 8),
                             DropdownButtonFormField<AppLanguagePreference>(
+                              isExpanded: true,
                               key: ValueKey(_selectedLanguage),
                               initialValue: _selectedLanguage,
                               decoration: _decoration(l10n.languageLabel),
@@ -837,7 +817,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               onChanged: (v) async {
                                 if (v == null) return;
                                 setState(() => _selectedLanguage = v);
-                                await LocaleSettings.setPreference(v);
+                                await LocaleSettings.choose(v);
                                 if (!mounted) return;
                                 setState(() {});
                               },
@@ -855,6 +835,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             const SizedBox(height: 8),
                             DropdownButtonFormField<MeasurementSystem>(
+                              isExpanded: true,
                               initialValue: _measurementSystem,
                               decoration: _decoration(
                                 l10n.settingsMeasurementSystem,

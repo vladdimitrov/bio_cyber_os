@@ -96,25 +96,29 @@ mixin _PhotoTask<T extends StatefulWidget> on State<T> {
     ImageSource source,
     double maxSide,
     Future<void> Function(Uint8List bytes) analyze,
-  ) async {
+  ) => _run(() async {
+    final file = await _picker.pickImage(
+      source: source,
+      maxWidth: maxSide,
+      maxHeight: maxSide,
+      imageQuality: 88,
+      requestFullMetadata: false,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() => photo = bytes);
+    await analyze(bytes);
+  });
+
+  Future<void> _run(Future<void> Function() task) async {
     final l = context.l10n;
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      final file = await _picker.pickImage(
-        source: source,
-        maxWidth: maxSide,
-        maxHeight: maxSide,
-        imageQuality: 88,
-        requestFullMetadata: false,
-      );
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
-      setState(() => photo = bytes);
-      await analyze(bytes);
+      await task();
     } catch (e) {
       debugPrint('Photo analysis failed: $e');
       if (mounted) setState(() => error = mealPhotoErrorText(l, e));
@@ -180,6 +184,7 @@ class MealPhotoScreen extends StatefulWidget {
     super.key,
     required this.canLogAsEaten,
     @visibleForTesting this.initialResult,
+    @visibleForTesting this.initialPhoto,
   });
 
   /// False for a future day, where food can only be planned.
@@ -187,6 +192,7 @@ class MealPhotoScreen extends StatefulWidget {
 
   /// Shows this result without a photo and without a server.
   final MealAnalysis? initialResult;
+  final Uint8List? initialPhoto;
 
   @override
   State<MealPhotoScreen> createState() => _MealPhotoScreenState();
@@ -210,10 +216,16 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
   HandSize? _hand;
   List<_EditableItem>? _items;
   String _scale = 'none';
+  MealPhotoModel _model = MealPhotoModel.haiku;
+
+  /// The model that produced the result on screen.
+  MealPhotoModel? _usedModel;
 
   @override
   void initState() {
     super.initState();
+    photo = widget.initialPhoto;
+    _loadModel();
     final initial = widget.initialResult;
     if (initial == null) {
       _loadHand();
@@ -240,6 +252,16 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
     if (mounted) setState(() => _hand = hand);
   }
 
+  Future<void> _loadModel() async {
+    final model = await MealPhotoService.loadModel();
+    if (mounted) setState(() => _model = model);
+  }
+
+  void _chooseModel(MealPhotoModel model) {
+    setState(() => _model = model);
+    MealPhotoService.saveModel(model);
+  }
+
   Future<void> _calibrate() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => HandCalibrationScreen(initial: _hand)),
@@ -247,19 +269,31 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
     await _loadHand();
   }
 
-  Future<void> _pick(ImageSource source) {
-    final locale = Localizations.localeOf(context).languageCode;
-    return takePhoto(source, 1600, (bytes) async {
-      setState(_clearItems);
-      final res = await MealPhotoService.analyzeMeal(
-        bytes,
-        locale: locale,
-        hand: _hand,
-      );
-      if (!mounted) return;
-      setState(() => _show(res));
+  Future<void> _pick(ImageSource source) => takePhoto(source, 1600, _analyze);
+
+  Future<void> _analyze(Uint8List bytes) async {
+    final model = _model;
+    setState(() {
+      _clearItems();
+      _usedModel = null;
+    });
+    final res = await MealPhotoService.analyzeMeal(
+      bytes,
+      locale: Localizations.localeOf(context).languageCode,
+      model: model,
+      hand: _hand,
+    );
+    if (!mounted) return;
+    setState(() {
+      _show(res);
+      _usedModel = model;
     });
   }
+
+  String _modelName(AppLocalizations l, MealPhotoModel m) => switch (m) {
+    MealPhotoModel.haiku => l.photoModelHaiku,
+    MealPhotoModel.opus => l.photoModelOpus,
+  };
 
   void _show(MealAnalysis res) {
     _items = res.items.map(_EditableItem.new).toList();
@@ -296,7 +330,32 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
             else
               photoArea(),
             const SizedBox(height: 14),
+            DropdownButtonFormField<MealPhotoModel>(
+              // A new key shows the saved choice once it has been read.
+              key: ValueKey(_model),
+              initialValue: _model,
+              isExpanded: true,
+              dropdownColor: _bg,
+              decoration: _box(l.photoModelLabel),
+              items: [
+                for (final m in MealPhotoModel.values)
+                  DropdownMenuItem(
+                    value: m,
+                    child: Text(_modelName(l, m), style: _mono(_cyan, 14)),
+                  ),
+              ],
+              onChanged: busy ? null : (m) => _chooseModel(m ?? _model),
+            ),
+            const SizedBox(height: 12),
             sourceButtons(_pick),
+            if (photo != null && _usedModel != _model) ...[
+              const SizedBox(height: 10),
+              _ActionButton(
+                l.photoAnalyzeAgain,
+                Icons.refresh,
+                busy ? null : () => _run(() => _analyze(photo!)),
+              ),
+            ],
             const SizedBox(height: 10),
             _ActionButton(
               _hand == null ? l.handCalibrateOptional : l.handCalibrated,
@@ -312,6 +371,11 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
               ),
             if (items != null && items.isNotEmpty) ...[
               const SizedBox(height: 16),
+              if (_usedModel != null)
+                Text(
+                  l.photoModelUsed(_modelName(l, _usedModel!)),
+                  style: _mono(_dim, 12),
+                ),
               Text(switch (_scale) {
                 'ruler' => l.mealPhotoScaleRuler,
                 'hand' => l.mealPhotoScaleHand,

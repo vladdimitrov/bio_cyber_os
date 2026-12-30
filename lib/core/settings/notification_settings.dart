@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'profile_sync.dart';
 
 class NotificationSettings {
   NotificationSettings._();
 
   static const _prefKey = 'notifications_enabled';
+  static const _column = 'notifications_enabled';
   static final ValueNotifier<bool> enabled = ValueNotifier<bool>(false);
 
   static bool _loaded = false;
@@ -21,26 +23,34 @@ class NotificationSettings {
     }
   }
 
+  /// The user's own choice: kept on the phone and in their profile.
   static Future<void> setEnabled(bool next) async {
+    await _setLocal(next);
+    await ProfileSync.push(_column, next);
+  }
+
+  /// The value from the user's profile. Null means it was never chosen there,
+  /// which is not the same as switched off.
+  static Future<void> applyRemote(dynamic raw) async {
+    await load();
+    if (await ProfileSync.isPending(_column)) {
+      await ProfileSync.push(_column, enabled.value);
+      return;
+    }
+    final next = switch (raw) {
+      null => null,
+      bool b => b,
+      num n => n != 0,
+      _ => raw.toString().toLowerCase() == 'true',
+    };
+    if (next != null && next != enabled.value) await _setLocal(next);
+  }
+
+  static Future<void> _setLocal(bool next) async {
     enabled.value = next;
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool(_prefKey, next);
     } catch (_) {}
-
-    // Best-effort: also persist preference remotely for the signed-in user.
-    try {
-      final client = Supabase.instance.client;
-      final uid = client.auth.currentUser?.id;
-      if (uid == null) return;
-      await client.from('profiles').upsert(
-        {
-          'id': uid,
-          'notifications_enabled': next,
-        },
-        onConflict: 'id',
-      );
-    } catch (_) {}
   }
 }
-

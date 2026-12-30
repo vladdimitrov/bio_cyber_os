@@ -480,6 +480,18 @@
   "mealPhotoErrTotalLimit": "Today's photo limit for all users is used up. Try tomorrow or add the food by hand.",
   "mealPhotoLogEaten": "LOG AS EATEN",
   "mealPhotoLogPlan": "ADD TO PLAN",
+  "photoModelLabel": "Recognition model",
+  "photoModelHaiku": "Haiku – low cost",
+  "photoModelOpus": "Opus – more accurate",
+  "photoAnalyzeAgain": "ANALYZE THIS PHOTO AGAIN",
+  "photoModelUsed": "Recognized with: {model}",
+  "@photoModelUsed": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "mealPhotoErrNotConfigured": "Photo recognition is not switched on for this app yet.",
   "mealPhotoErrDailyLimit": "You have reached today's photo limit. Try again tomorrow.",
   "mealPhotoErrSignIn": "Sign in again to use photo recognition.",

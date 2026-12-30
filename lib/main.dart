@@ -17,6 +17,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/cyber_theme_settings.dart';
 import 'core/bootstrap/user_bootstrap.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/notifications/reminder_sync.dart';
 import 'core/navigation/app_navigator.dart';
 import 'core/security/auth_credentials_vault.dart';
 import 'core/security/auth_link_error.dart';
@@ -25,6 +26,7 @@ import 'core/settings/locale_settings.dart';
 import 'core/settings/measurement_settings.dart';
 import 'core/settings/notification_settings.dart';
 import 'core/settings/profile_settings.dart';
+import 'core/util/app_day.dart';
 import 'app_shell.dart';
 import 'features/auth/screens/splash_route.dart';
 import 'features/auth/screens/auth_screen.dart';
@@ -167,14 +169,6 @@ Future<void> main() async {
       debugPrint('DEBUG: Permission.notification request failed: $e');
     }
     try {
-      final overlay = await Permission.systemAlertWindow.status;
-      if (overlay.isDenied || overlay.isRestricted) {
-        await Permission.systemAlertWindow.request();
-      }
-    } catch (e) {
-      debugPrint('DEBUG: Permission.systemAlertWindow request failed: $e');
-    }
-    try {
       final exact = await Permission.scheduleExactAlarm.status;
       if (exact.isDenied || exact.isRestricted) {
         debugPrint('⚠️ WARNING: Exact Alarms DENIED.');
@@ -212,7 +206,9 @@ Future<void> main() async {
   }
 
   await CyberThemeSettings.load();
+  AppDay.start();
   runApp(const BioCyberOSApp());
+  ReminderSync.start();
 
   // Non-blocking: hydrate profile after first frame. A null profile must never
   // prevent app navigation (biometric vault flow depends on this).
@@ -335,6 +331,7 @@ class _BioCyberOSAppState extends State<BioCyberOSApp> {
       return;
     }
     if (e == AuthChangeEvent.signedOut) {
+      unawaited(ProfileSettings.clear());
       if (mounted) setState(() => _rootShowsShell = false);
       return;
     }

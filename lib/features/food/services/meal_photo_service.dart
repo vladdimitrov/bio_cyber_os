@@ -204,8 +204,25 @@ class MealPhotoException implements Exception {
   }
 }
 
+/// The names the server function accepts.
+enum MealPhotoModel { haiku, opus }
+
 class MealPhotoService {
   MealPhotoService._();
+
+  static const _modelKey = 'meal_photo_model';
+
+  static Future<MealPhotoModel> loadModel() async {
+    final name = (await SharedPreferences.getInstance()).getString(_modelKey);
+    return MealPhotoModel.values.asNameMap()[name] ?? MealPhotoModel.haiku;
+  }
+
+  static Future<void> saveModel(MealPhotoModel model) async {
+    await (await SharedPreferences.getInstance()).setString(
+      _modelKey,
+      model.name,
+    );
+  }
 
   static String? _handKey() {
     final uid = Supabase.instance.client.auth.currentUser?.id;
@@ -269,12 +286,14 @@ class MealPhotoService {
   static Future<MealAnalysis> analyzeMeal(
     Uint8List photo, {
     required String locale,
+    required MealPhotoModel model,
     HandSize? hand,
   }) async {
     final json = await _invoke({
       'mode': 'meal',
       'image': base64Encode(photo),
       'locale': locale == 'bg' ? 'bg' : 'en',
+      'model': model.name,
       if (hand != null && !hand.isEmpty) 'hand': hand.values,
     });
     return MealAnalysis.fromJson(json);

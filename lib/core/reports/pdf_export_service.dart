@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -19,6 +18,17 @@ import 'analytics_repository.dart';
 /// [buildWeeklySummaryPdfFromSupabase] so PDFs always match repository logic.
 class PdfExportService {
   static const _blocks = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT'];
+
+  static pw.ThemeData? _theme;
+
+  /// The fonts built into PDF have no Cyrillic, so Roboto is embedded.
+  static Future<pw.ThemeData> _loadTheme() async =>
+      _theme ??= pw.ThemeData.withFont(
+        base: pw.Font.ttf(await rootBundle.load(_regularFont)),
+        bold: pw.Font.ttf(await rootBundle.load(_boldFont)),
+      );
+  static const _regularFont = 'assets/fonts/Roboto-Regular.ttf';
+  static const _boldFont = 'assets/fonts/Roboto-Bold.ttf';
 
   static pw.TextStyle get _headerStyle => pw.TextStyle(
         fontSize: 14,
@@ -57,7 +67,7 @@ class PdfExportService {
     required DateTime date,
     required List<DailyPlanLine> lines,
   }) async {
-    final doc = pw.Document();
+    final doc = pw.Document(theme: await _loadTheme());
     final dateStr =
         '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
@@ -87,9 +97,7 @@ class PdfExportService {
             pw.Text(dateStr, style: _headerStyle),
             pw.SizedBox(height: 8),
             pw.Text(
-              'Includes daily_logs (food + supplements) and medication_logs; '
-              'filtered by created_at on the selected calendar day. '
-              'MED lines show dose_amount and unit_type.',
+              'Food, daily essentials and My list entries for this day.',
               style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey800),
             ),
             pw.SizedBox(height: 12),
@@ -197,7 +205,7 @@ class PdfExportService {
   }
 
   static Future<Uint8List> buildWeeklySummaryPdf(WeeklySummaryStats stats) async {
-    final doc = pw.Document();
+    final doc = pw.Document(theme: await _loadTheme());
     final rangeLabel =
         '${stats.rangeStart.year}-${stats.rangeStart.month.toString().padLeft(2, '0')}-${stats.rangeStart.day.toString().padLeft(2, '0')} — ${stats.rangeEnd.year}-${stats.rangeEnd.month.toString().padLeft(2, '0')}-${stats.rangeEnd.day.toString().padLeft(2, '0')}';
 
@@ -212,10 +220,10 @@ class PdfExportService {
                 _cell('Date', header: true),
                 _cell('kcal', header: true),
                 _cell('GL', header: true),
-                _cell('Supp ✓', header: true),
-                _cell('Supp ✗', header: true),
-                _cell('Med ✓', header: true),
-                _cell('Med ✗', header: true),
+                _cell('Supp taken', header: true),
+                _cell('Supp missed', header: true),
+                _cell('Med taken', header: true),
+                _cell('Med missed', header: true),
               ],
             ),
           ];
@@ -259,9 +267,8 @@ class PdfExportService {
             pw.Text(rangeLabel, style: _headerStyle),
             pw.SizedBox(height: 16),
             pw.Text(
-              'FUEL: daily_logs (created_at), consumed food only. '
-              'GL estimated from ingredient GI and carbs where known. '
-              'SUPP: daily_logs (created_at). MED: medication_logs (created_at).',
+              'Only food that was eaten is counted. Glycemic load is an '
+              'estimate from GI and carbs where known.',
               style:
                   const pw.TextStyle(fontSize: 9, color: PdfColors.grey800),
             ),
