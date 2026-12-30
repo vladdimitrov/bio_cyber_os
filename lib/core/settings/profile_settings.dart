@@ -4,31 +4,27 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'locale_settings.dart';
 import 'notification_settings.dart';
+import 'profile_sync.dart';
 
-/// User profile settings that should be available before first render.
+/// Body measurements that should be available before first render.
 ///
 /// - Local source of truth is SharedPreferences for instant startup.
 /// - Supabase hydration is best-effort and skipped when logged out.
+///
+/// Language and notifications live in [LocaleSettings] and
+/// [NotificationSettings] only, so there is a single stored value for each.
 class ProfileSettings {
   ProfileSettings._();
 
-  // Keep in sync with Settings screen prefs keys.
   static const _kPrefHeightCm = 'profile_height_cm';
   static const _kPrefWeightKg = 'profile_weight_kg';
   static const _kPrefAge = 'profile_age';
-  static const _kPrefSelectedLanguage = 'selected_language';
-  static const _kPrefNotificationsEnabled = 'notifications_enabled';
 
   static final ValueNotifier<double?> heightCm = ValueNotifier<double?>(null);
   static final ValueNotifier<double?> weightKg = ValueNotifier<double?>(null);
   static final ValueNotifier<int?> age = ValueNotifier<int?>(null);
-  static final ValueNotifier<String> selectedLanguage =
-      ValueNotifier<String>(''); // '' = system
-  static final ValueNotifier<bool> notificationsEnabled =
-      ValueNotifier<bool>(false);
 
   static bool _loadedLocal = false;
-  static final Map<String, Object?> _memFallback = <String, Object?>{};
 
   static double? _parseOptionalDouble(String v) {
     final t = v.trim().replaceAll(',', '.');
@@ -44,33 +40,8 @@ class ProfileSettings {
       heightCm.value = _parseOptionalDouble(p.getString(_kPrefHeightCm) ?? '');
       weightKg.value = _parseOptionalDouble(p.getString(_kPrefWeightKg) ?? '');
       age.value = int.tryParse((p.getString(_kPrefAge) ?? '').trim());
-      selectedLanguage.value = (p.getString(_kPrefSelectedLanguage) ?? '').trim();
-      notificationsEnabled.value =
-          p.getBool(_kPrefNotificationsEnabled) ?? false;
-
-      // Apply to app-level providers (no UI layout changes).
-      if (selectedLanguage.value.isNotEmpty) {
-        final pref = selectedLanguage.value == 'bg'
-            ? AppLanguagePreference.bulgarian
-            : AppLanguagePreference.english;
-        await LocaleSettings.setPreference(pref);
-      }
-      await NotificationSettings.load();
-      if (NotificationSettings.enabled.value != notificationsEnabled.value) {
-        await NotificationSettings.setEnabled(notificationsEnabled.value);
-      }
-
-    } catch (_) {
-      // Fallback for web/storage failures: use in-memory cache.
-      heightCm.value =
-          _parseOptionalDouble((_memFallback[_kPrefHeightCm] ?? '').toString());
-      weightKg.value =
-          _parseOptionalDouble((_memFallback[_kPrefWeightKg] ?? '').toString());
-      age.value = int.tryParse((_memFallback[_kPrefAge] ?? '').toString().trim());
-      selectedLanguage.value =
-          (_memFallback[_kPrefSelectedLanguage] ?? '').toString().trim();
-      final n = _memFallback[_kPrefNotificationsEnabled];
-      notificationsEnabled.value = n is bool ? n : false;
+    } catch (e) {
+      debugPrint('Loading profile values failed: $e');
     }
   }
 
@@ -78,53 +49,31 @@ class ProfileSettings {
     double? heightCm,
     double? weightKg,
     int? age,
-    String? selectedLanguage,
-    bool? notificationsEnabled,
   }) async {
     ProfileSettings.heightCm.value = heightCm;
     ProfileSettings.weightKg.value = weightKg;
     ProfileSettings.age.value = age;
-    if (selectedLanguage != null) {
-      ProfileSettings.selectedLanguage.value = selectedLanguage;
-    }
-    if (notificationsEnabled != null) {
-      ProfileSettings.notificationsEnabled.value = notificationsEnabled;
-    }
     try {
       final p = await SharedPreferences.getInstance();
-      if (kIsWeb) {
-        await p.reload();
-      }
+      await p.setString(_kPrefHeightCm, heightCm?.toString() ?? '');
+      await p.setString(_kPrefWeightKg, weightKg?.toString() ?? '');
+      await p.setString(_kPrefAge, age?.toString() ?? '');
+    } catch (e) {
+      debugPrint('Saving profile values failed: $e');
+    }
+  }
 
-      final nextH = heightCm?.toString() ?? '';
-      final nextW = weightKg?.toString() ?? '';
-      final nextAge = age?.toString() ?? '';
-      final nextLang = ProfileSettings.selectedLanguage.value;
-      final nextNotif = ProfileSettings.notificationsEnabled.value;
+  /// Forgets the signed-out user, so the next person on this phone neither
+  /// sees these values nor saves them to their own account.
+  static Future<void> clear() async {
+    await setLocal();
+    await ProfileSync.clearPending();
+  }
 
-      final okH = await p.setString(_kPrefHeightCm, nextH);
-      final okW = await p.setString(_kPrefWeightKg, nextW);
-      final okAge = await p.setString(_kPrefAge, nextAge);
-      final okLang = await p.setString(
-        _kPrefSelectedLanguage,
-        nextLang,
-      );
-      final okNotif = await p.setBool(
-        _kPrefNotificationsEnabled,
-        nextNotif,
-      );
-      if (!okH || !okW || !okAge || !okLang || !okNotif) {
-        _memFallback[_kPrefHeightCm] = nextH;
-        _memFallback[_kPrefWeightKg] = nextW;
-        _memFallback[_kPrefAge] = nextAge;
-        _memFallback[_kPrefSelectedLanguage] = nextLang;
-        _memFallback[_kPrefNotificationsEnabled] = nextNotif;
-        debugPrint(
-          'DEBUG: SharedPreferences save returned false (web=$kIsWeb) '
-          'height=$okH weight=$okW age=$okAge lang=$okLang notif=$okNotif',
-        );
-      }
-    } catch (_) {}
+  /// Applies `selected_language` and `notifications_enabled` from a profile row.
+  static Future<void> applyRemotePreferences(Map<String, dynamic> row) async {
+    await LocaleSettings.applyRemote(row['selected_language']);
+    await NotificationSettings.applyRemote(row['notifications_enabled']);
   }
 
   /// Best-effort remote hydration. Also updates local prefs.
@@ -137,38 +86,23 @@ class ProfileSettings {
     try {
       final row = await client
           .from('profiles')
-          .select('height_cm, weight_kg, selected_language, notifications_enabled')
+          .select(
+            'height_cm, weight_kg, age, selected_language, notifications_enabled',
+          )
           .eq('id', uid)
           .maybeSingle();
-      if (row == null) return null;
+      if (row == null || client.auth.currentUser?.id != uid) return null;
       final h = row['height_cm'];
       final w = row['weight_kg'];
-      final lang = (row['selected_language'] ?? '').toString().trim();
-      final notifRaw = row['notifications_enabled'];
-      final notif = notifRaw is bool
-          ? notifRaw
-          : (notifRaw is num
-              ? notifRaw != 0
-              : (notifRaw?.toString().toLowerCase() == 'true'));
       final hCm = h is num ? h.toDouble() : double.tryParse('$h');
       final wKg = w is num ? w.toDouble() : double.tryParse('$w');
       // Local fallback: never wipe local cached values with nulls from Supabase.
       await setLocal(
         heightCm: hCm ?? heightCm.value,
         weightKg: wKg ?? weightKg.value,
-        selectedLanguage: lang.isEmpty ? ProfileSettings.selectedLanguage.value : lang,
-        notificationsEnabled: notif,
+        age: int.tryParse('${row['age']}') ?? age.value,
       );
-
-      if (lang.isNotEmpty) {
-        await LocaleSettings.setPreference(
-          lang == 'bg' ? AppLanguagePreference.bulgarian : AppLanguagePreference.english,
-        );
-      }
-      await NotificationSettings.load();
-      if (NotificationSettings.enabled.value != notif) {
-        await NotificationSettings.setEnabled(notif);
-      }
+      await applyRemotePreferences(row);
 
       return Map<String, dynamic>.from(row);
     } catch (_) {}
@@ -188,4 +122,3 @@ class ProfileSettings {
     } catch (_) {}
   }
 }
-

@@ -6,7 +6,9 @@ import 'package:bio_cyber_os/l10n/app_localizations.dart';
 import '../mood_sleep.dart';
 import '../symptom_names.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/util/app_day.dart';
 import '../../../core/widgets/cyber_panel.dart';
+import '../../../core/widgets/undo_delete.dart';
 
 class CheckInScreen extends StatefulWidget {
   const CheckInScreen({super.key});
@@ -26,14 +28,19 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
   List<Map<String, dynamic>> _rows = const [];
 
+  /// Removed from the list, but still in the database until UNDO expires.
+  final Set<String> _deleting = {};
+
   DateTime _startOfSelectedDayLocal() {
     final d = _selectedDay;
     return DateTime(d.year, d.month, d.day);
   }
 
-  DateTime _endOfSelectedDayLocal() => _startOfSelectedDayLocal()
-      .add(const Duration(days: 1))
-      .subtract(const Duration(microseconds: 1));
+  DateTime _endOfSelectedDayLocal() => DateTime(
+    _selectedDay.year,
+    _selectedDay.month,
+    _selectedDay.day + 1,
+  ).subtract(const Duration(microseconds: 1));
 
   String _isoUtc(DateTime dtLocal) => dtLocal.toUtc().toIso8601String();
 
@@ -47,6 +54,20 @@ class _CheckInScreenState extends State<CheckInScreen> {
   @override
   void initState() {
     super.initState();
+    _fetch();
+    AppDay.today.addListener(_onNewDay);
+  }
+
+  @override
+  void dispose() {
+    AppDay.today.removeListener(_onNewDay);
+    super.dispose();
+  }
+
+  void _onNewDay() {
+    final next = AppDay.rollover(_selectedDay);
+    if (next == null || !mounted) return;
+    setState(() => _selectedDay = next);
     _fetch();
   }
 
@@ -79,7 +100,10 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
       if (!mounted) return;
       setState(() {
-        _rows = (data as List).cast<Map<String, dynamic>>();
+        _rows = (data as List)
+            .cast<Map<String, dynamic>>()
+            .where((r) => !_deleting.contains(_nonEmpty(r['id'])))
+            .toList(growable: false);
         _loading = false;
       });
     } catch (e) {
@@ -107,7 +131,13 @@ class _CheckInScreenState extends State<CheckInScreen> {
   }
 
   Future<void> _shiftDay(int deltaDays) async {
-    setState(() => _selectedDay = _selectedDay.add(Duration(days: deltaDays)));
+    setState(
+      () => _selectedDay = DateTime(
+        _selectedDay.year,
+        _selectedDay.month,
+        _selectedDay.day + deltaDays,
+      ),
+    );
     await _fetch();
   }
 
@@ -282,61 +312,39 @@ class _CheckInScreenState extends State<CheckInScreen> {
     if (uid == null) return;
     final messenger = ScaffoldMessenger.of(context);
 
-    final idx = _rows.indexWhere(
-      (r) => (r['id'] ?? '').toString().trim() == id,
-    );
-    if (idx < 0) return;
-    final removed = row;
-
     setState(() {
-      final next = _rows.toList(growable: true);
-      next.removeAt(idx);
-      _rows = next;
+      _deleting.add(id);
+      _rows = _rows
+          .where((r) => _nonEmpty(r['id']) != id)
+          .toList(growable: false);
     });
 
-    var undone = false;
     final loc = AppLocalizations.of(context)!;
-    final controller = messenger.showSnackBar(
-      SnackBar(
-        content: Text(loc.msgLogDeleted),
-        action: SnackBarAction(
-          label: loc.snackUndo,
-          onPressed: () {
-            undone = true;
-            if (!mounted) return;
-            setState(() {
-              final next = _rows.toList(growable: true);
-              final insertAt = idx.clamp(0, next.length);
-              next.insert(insertAt, removed);
-              _rows = next;
-            });
-          },
-        ),
-      ),
+    await deleteWithUndo(
+      messenger: messenger,
+      message: loc.msgLogDeleted,
+      undoLabel: loc.snackUndo,
+      restore: () {
+        _deleting.remove(id);
+        if (mounted) _fetch();
+      },
+      delete: () async {
+        try {
+          await _client.from(_table).delete().eq('id', id).eq('user_id', uid);
+        } catch (e) {
+          _deleting.remove(id);
+          if (!mounted) return;
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(e.toString()),
+              backgroundColor: Colors.redAccent,
+              showCloseIcon: true,
+            ),
+          );
+          await _fetch();
+        }
+      },
     );
-
-    final reason = await controller.closed;
-    if (!mounted) return;
-    if (undone || reason == SnackBarClosedReason.action) return;
-
-    try {
-      await _client.from(_table).delete().eq('id', id).eq('user_id', uid);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        final next = _rows.toList(growable: true);
-        final insertAt = idx.clamp(0, next.length);
-        next.insert(insertAt, removed);
-        _rows = next;
-      });
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.redAccent,
-          showCloseIcon: true,
-        ),
-      );
-    }
   }
 
   String _fmtTime(dynamic isoLike) {
@@ -1268,6 +1276,7 @@ class _CheckInDialogState extends State<_CheckInDialog> {
                                 child: LinearProgressIndicator(),
                               )
                             : DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 key: ValueKey(
                                   '${_feelTypes.join()}|${_selectedFeelType ?? ''}',
                                 ),

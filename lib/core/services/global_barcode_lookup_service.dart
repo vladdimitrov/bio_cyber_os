@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'open_food_facts_service.dart';
@@ -186,48 +187,49 @@ class GlobalBarcodeLookupService {
   }
 
   static Future<GlobalCatalogProduct?> _nihDsldByBarcodeOrSearch(String code) async {
-    final digits = code.replaceAll(RegExp(r'\D'), '');
-    for (final q in <String>{code, if (digits.isNotEmpty) digits}) {
-      final id = await _dsldSearchBestId(q, preferSku: digits.isNotEmpty ? digits : code);
-      if (id == null) continue;
+    // The catalog searches label text, not barcodes, so its best hit may be a
+    // different product. Only a label that carries this barcode counts.
+    for (final id in await _dsldSearchIds(code)) {
       final detail = await _dsldFetchLabel(id);
-      if (detail == null) continue;
-      final parsed = _parseDsldLabel(detail);
-      if (parsed != null) return parsed;
+      if (detail == null || !isSameBarcode(detail['sku'], code)) continue;
+      return _parseDsldLabel(detail);
     }
     return null;
   }
 
-  static Future<String?> _dsldSearchBestId(String query, {required String preferSku}) async {
-    final uri = Uri.parse('https://api.ods.od.nih.gov/dsld/v8/search-filter').replace(
-      queryParameters: <String, String>{
-        'q': query,
-        'from': '0',
-        'size': '12',
-      },
-    );
+  /// Compares the digits, ignoring spaces and the zeros that turn a UPC-A
+  /// number into EAN-13 or GTIN-14.
+  @visibleForTesting
+  static bool isSameBarcode(dynamic printed, String scanned) {
+    String digits(String s) => s
+        .replaceAll(RegExp(r'\D'), '')
+        .replaceFirst(RegExp(r'^0+'), '');
+    final a = digits((printed ?? '').toString());
+    return a.length >= 6 && a == digits(scanned);
+  }
+
+  static Future<List<String>> _dsldSearchIds(String query) async {
+    final uri = Uri.parse('https://api.ods.od.nih.gov/dsld/v8/search-filter')
+        .replace(
+          queryParameters: <String, String>{
+            'q': query,
+            'from': '0',
+            'size': '3',
+          },
+        );
     try {
       final res = await http.get(uri).timeout(const Duration(seconds: 14));
-      if (res.statusCode != 200) return null;
+      if (res.statusCode != 200) return const [];
       final decoded = jsonDecode(res.body);
-      if (decoded is! Map<String, dynamic>) return null;
-      final hits = decoded['hits'];
-      if (hits is! List || hits.isEmpty) return null;
-
-      final normSku = preferSku.replaceAll(RegExp(r'\s'), '');
-      for (final h in hits) {
-        if (h is! Map<String, dynamic>) continue;
-        final src = h['_source'];
-        if (src is! Map<String, dynamic>) continue;
-        final sku = (src['sku'] ?? '').toString().replaceAll(RegExp(r'\s'), '');
-        if (normSku.isNotEmpty && sku.isNotEmpty && sku == normSku) {
-          return h['_id']?.toString();
-        }
-      }
-      final first = hits.first;
-      if (first is Map<String, dynamic>) return first['_id']?.toString();
-    } catch (_) {}
-    return null;
+      final hits = decoded is Map<String, dynamic> ? decoded['hits'] : null;
+      if (hits is! List) return const [];
+      return [
+        for (final h in hits)
+          if (h is Map<String, dynamic> && h['_id'] != null) '${h['_id']}',
+      ];
+    } catch (_) {
+      return const [];
+    }
   }
 
   static Future<Map<String, dynamic>?> _dsldFetchLabel(String id) async {

@@ -76,31 +76,25 @@ class NotificationService {
     macOS: _darwinDetails,
   );
 
-  static String _alarmPayloadKey(int id) => 'vitality_os_alarm_payload_$id';
+  static const _alarmPayloadPrefix = 'vitality_os_alarm_payload_';
+  static String _alarmPayloadKey(int id) => '$_alarmPayloadPrefix$id';
   static String _lastNotifyKey(int id) => 'vitality_os_last_notify_$id';
 
-  static Future<void> _writeAlarmPayloadPref(
-    int id,
-    String title,
-    String body,
-    Map<String, dynamic>? payload, {
-    String? alarmItemName,
-    String? alarmAmount,
-    String? alarmUnit,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _alarmPayloadKey(id),
-      jsonEncode({
-        'title': title,
-        'body': body,
-        if (alarmItemName != null && alarmItemName.isNotEmpty)
-          'item_name': alarmItemName,
-        if (alarmAmount != null && alarmAmount.isNotEmpty) 'amount': alarmAmount,
-        if (alarmUnit != null && alarmUnit.isNotEmpty) 'unit': alarmUnit,
-        if (payload != null) 'payload': jsonEncode(payload),
-      }),
-    );
+  /// Text for the alarm isolate. Its presence also marks the alarm as set, so
+  /// [replaceAll] knows which ones exist.
+  static String _alarmPayload(UniversalReminder r) {
+    final itemName = r.alarmItemName ?? '';
+    final amount = r.alarmAmount ?? '';
+    final unit = r.alarmUnit ?? '';
+    return jsonEncode({
+      'title': r.title,
+      'body': r.body,
+      if (itemName.isNotEmpty) 'item_name': itemName,
+      if (amount.isNotEmpty) 'amount': amount,
+      if (unit.isNotEmpty) 'unit': unit,
+      if (r.payload != null) 'payload': jsonEncode(r.payload),
+      'when_ms': r.whenLocal.millisecondsSinceEpoch,
+    });
   }
 
   static String? _stringFromDynamic(dynamic v) {
@@ -440,18 +434,91 @@ class NotificationService {
     return granted == true;
   }
 
+  /// Asks for permission and switches notifications on in the app, so a
+  /// reminder the user has just asked for is not dropped by the setting.
+  static Future<bool> prepareForReminder(BuildContext context) async {
+    final ok = await requestPermissionIfNeeded(context);
+    if (ok && !NotificationSettings.enabled.value) {
+      await NotificationSettings.setEnabled(true);
+    }
+    return ok;
+  }
+
+  /// Clears reminders already on the screen: they name what a person takes,
+  /// so they must not stay after that person signs out.
+  static Future<void> clearShown() async {
+    await init();
+    if (_nativeSupported) await _plugin.cancelAll();
+  }
+
   static Future<void> cancelByKey(String key) async {
     await init();
-    final id = hashId(key);
+    if (_nativeSupported) {
+      await _cancelId(hashId(key));
+    } else {
+      await InAppReminderDispatcher.cancel(key);
+    }
+  }
+
+  static Future<void> _cancelId(int id) async {
     if (defaultTargetPlatform == TargetPlatform.android) {
       try {
         await AndroidAlarmManager.cancel(id);
-      } catch (_) {}
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_alarmPayloadKey(id));
+      } catch (e) {
+        debugPrint('Cancelling alarm $id failed: $e');
+      }
     }
-    if (_nativeSupported) {
-      await _plugin.cancel(id);
-    } else {
-      await InAppReminderDispatcher.cancel(key);
+    await _plugin.cancel(id);
+  }
+
+  /// Alarms confirmed since the app started. The system drops them on a force
+  /// stop, so the saved text alone does not prove that an alarm still exists.
+  static final Set<int> _confirmedAlarms = {};
+
+  /// Makes [reminders] the only ones waiting; the rest are cancelled.
+  static Future<void> replaceAll(List<UniversalReminder> reminders) async {
+    await init();
+    final wanted = NotificationSettings.enabled.value
+        ? reminders
+        : const <UniversalReminder>[];
+
+    if (!_nativeSupported) {
+      await InAppReminderDispatcher.cancelAll();
+      for (final r in wanted) {
+        await scheduleUniversal(r);
+      }
+      return;
+    }
+
+    final ids = {for (final r in wanted) hashId(r.key)};
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      for (final p in await _plugin.pendingNotificationRequests()) {
+        if (!ids.contains(p.id)) await _plugin.cancel(p.id);
+      }
+      for (final r in wanted) {
+        await scheduleUniversal(r);
+      }
+      return;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    // The alarm isolate removes entries behind this isolate's cache.
+    await prefs.reload();
+    for (final key in prefs.getKeys().toList()) {
+      if (!key.startsWith(_alarmPayloadPrefix)) continue;
+      final id = int.tryParse(key.substring(_alarmPayloadPrefix.length));
+      if (id == null || ids.contains(id)) continue;
+      _confirmedAlarms.remove(id);
+      await _cancelId(id);
+    }
+    for (final r in wanted) {
+      final id = hashId(r.key);
+      final unchanged =
+          _confirmedAlarms.contains(id) &&
+          prefs.getString(_alarmPayloadKey(id)) == _alarmPayload(r);
+      if (!unchanged) await scheduleUniversal(r);
     }
   }
 
@@ -515,6 +582,7 @@ class NotificationService {
           rescheduleOnReboot: true,
           params: alarmParams,
         );
+        if (ok) _confirmedAlarms.add(id);
         debugPrint(
           'Reminder alarm id=$id at=$scheduledDateTime exact=$exact ok=$ok',
         );
@@ -524,15 +592,8 @@ class NotificationService {
     }
 
     if (defaultTargetPlatform == TargetPlatform.android) {
-      await _writeAlarmPayloadPref(
-        id,
-        reminder.title,
-        reminder.body,
-        reminder.payload,
-        alarmItemName: reminder.alarmItemName,
-        alarmAmount: reminder.alarmAmount,
-        alarmUnit: reminder.alarmUnit,
-      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_alarmPayloadKey(id), _alarmPayload(reminder));
       await scheduleAndroidAlarm();
       return;
     }

@@ -7,6 +7,7 @@ import 'package:bio_cyber_os/l10n/app_localizations.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/macro_display.dart';
+import '../../../core/services/recipe_ingredients_store.dart';
 import '../../../core/supabase_error_message.dart';
 import '../../../core/models/ingredient.dart';
 import '../../../core/models/supplement.dart';
@@ -1225,7 +1226,6 @@ class _RecipesTab extends StatefulWidget {
 class _RecipesTabState extends State<_RecipesTab> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _future;
-  List<Map<String, dynamic>> _rows = const [];
   final _searchCtrl = TextEditingController();
 
   @override
@@ -1300,7 +1300,6 @@ class _RecipesTabState extends State<_RecipesTab> {
           }
         } else {
           final rows = List<Map<String, dynamic>>.from(snap.data!);
-          _rows = rows;
           final visible = _filterLibraryRowsByName(rows, _searchCtrl.text);
           if (rows.isEmpty) {
             body = const Center(
@@ -1435,23 +1434,31 @@ class _RecipesTabState extends State<_RecipesTab> {
                         IconButton(
                           tooltip: 'Delete',
                           onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
                             final ok = await _confirmDeleteDialog(
                               context,
                               title: 'DELETE RECIPE',
                               body: name,
                             );
                             if (!ok) return;
-                            setState(() {
-                              _rows = _rows
-                                  .where(
-                                    (x) => (x['id'] ?? '').toString() != id,
-                                  )
-                                  .toList(growable: false);
-                              _future = Future.value(_rows);
-                            });
-                            await _client.from('recipes').delete().eq('id', id);
+                            try {
+                              await _client
+                                  .from('recipes')
+                                  .delete()
+                                  .eq('id', id);
+                              if (!mounted) return;
+                              widget.onChanged();
+                            } catch (e) {
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(supabaseWriteErrorMessage(e)),
+                                  backgroundColor: Colors.redAccent,
+                                  showCloseIcon: true,
+                                ),
+                              );
+                            }
                             _refresh();
-                            widget.onChanged();
                           },
                           icon: const Icon(Icons.delete, color: Colors.red),
                         ),
@@ -2089,6 +2096,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
                 },
               ),
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: _allergenLevel,
                 decoration: const InputDecoration(
                   labelText: 'Allergen level (1–5)',
@@ -2403,6 +2411,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _unit,
                 items: allowedUnits
                     .map(
@@ -2446,6 +2455,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
                     : (v) => setState(() => _lowGlycemicIndex = v),
               ),
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: _allergenLevel,
                 decoration: const InputDecoration(
                   labelText: 'Allergen level (1–5)',
@@ -2729,6 +2739,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   final List<Map<String, dynamic>> _pendingIngredients = [];
   bool _barcodeBusy = false;
 
+  /// Saving replaces the whole list, so it waits until the saved one is shown.
+  late bool _existingLoaded = widget.existingRecipe?['id'] == null;
+
   void _onGramsChanged() {
     if (mounted) setState(() {});
   }
@@ -2996,6 +3009,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
         _pendingIngredients
           ..clear()
           ..addAll(pending);
+        _existingLoaded = true;
       });
     } catch (e) {
       if (!mounted) return;
@@ -3033,6 +3047,13 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
     try {
       final existing = widget.existingRecipe;
       final existingId = existing?['id'];
+      final ingredients = [
+        for (final item in _pendingIngredients)
+          {
+            'ingredient_id': item['ingredient_id'],
+            'amount_grams': item['amount_grams'],
+          },
+      ];
 
       if (existingId == null) {
         // NEW RECIPE (strict sequence)
@@ -3044,14 +3065,17 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
             .single();
         final realRecipeId = recipeResponse['id'];
 
-        for (final item in List<Map<String, dynamic>>.from(
-          _pendingIngredients,
-        )) {
-          await _client.from('recipe_ingredients').insert({
-            'recipe_id': realRecipeId,
-            'ingredient_id': item['ingredient_id'],
-            'amount_grams': item['amount_grams'],
-          });
+        try {
+          await SupabaseRecipeIngredients(
+            _client,
+            realRecipeId as Object,
+          ).insert(ingredients);
+        } catch (_) {
+          // Do not leave an empty recipe behind; trying again adds a new one.
+          try {
+            await _client.from('recipes').delete().eq('id', realRecipeId);
+          } catch (_) {}
+          rethrow;
         }
       } else {
         // EDIT RECIPE (strict sequence)
@@ -3060,20 +3084,10 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
             .update({'name': recipeName})
             .eq('id', existingId);
 
-        await _client
-            .from('recipe_ingredients')
-            .delete()
-            .eq('recipe_id', existingId);
-
-        for (final item in List<Map<String, dynamic>>.from(
-          _pendingIngredients,
-        )) {
-          await _client.from('recipe_ingredients').insert({
-            'recipe_id': existingId,
-            'ingredient_id': item['ingredient_id'],
-            'amount_grams': item['amount_grams'],
-          });
-        }
+        await replaceRecipeIngredients(
+          SupabaseRecipeIngredients(_client, existingId as Object),
+          ingredients,
+        );
       }
 
       if (!mounted) return;
@@ -3377,7 +3391,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _saving ? null : _saveRecipe,
+                    onPressed: _saving || !_existingLoaded
+                        ? null
+                        : _saveRecipe,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: cyan,
                       foregroundColor: Colors.black,

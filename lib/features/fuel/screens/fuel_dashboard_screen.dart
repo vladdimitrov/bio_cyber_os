@@ -17,9 +17,11 @@ import '../../../core/widgets/cyber_date_strip.dart';
 import '../../../core/widgets/cyber_progress.dart';
 import '../../../core/macro_display.dart';
 import '../../../core/notifications/notification_service.dart';
-import '../../../core/notifications/vitality_notification_copy.dart';
+import '../../../core/notifications/reminder_sync.dart';
 import '../../../core/supabase_error_message.dart';
 import '../../../core/supabase_log_date.dart';
+import '../../../core/services/recipe_macros.dart';
+import '../../../core/util/app_day.dart';
 import '../../../core/widgets/reminder_section.dart';
 import '../../../core/widgets/schedule_selector.dart';
 import '../../../core/models/ingredient.dart';
@@ -105,6 +107,14 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     _loadTargets();
     _subscribeTargets();
     _initDayTotals();
+    AppDay.today.addListener(_onNewDay);
+  }
+
+  void _onNewDay() {
+    final next = AppDay.rollover(_selectedDay);
+    if (next == null || !mounted) return;
+    setState(() => _selectedDay = next);
+    _initDayTotals();
   }
 
   @override
@@ -157,6 +167,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
 
   @override
   void dispose() {
+    AppDay.today.removeListener(_onNewDay);
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
     _todayLogsChannel?.unsubscribe();
@@ -376,39 +387,6 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
 
   final Map<String, _Totals> _recipeTotalsCache = {};
 
-  _Totals _recipePerGramTotalsFromNested(_Recipe recipe) {
-    double totalWeight = 0.0;
-    double p = 0.0, c = 0.0, f = 0.0;
-    double cal = 0.0;
-
-    for (final ri in recipe.recipeIngredients) {
-      final ing = ri.ingredient;
-      if (ing == null) continue;
-      final g = ri.amountGrams;
-      if (g <= 0) continue;
-      totalWeight += g;
-
-      final factor = g / 100.0;
-      p += ing.proteinPer100g * factor;
-      c += ing.carbsPer100g * factor;
-      f += ing.fatPer100g * factor;
-      cal += ing.caloriesPer100g * factor;
-    }
-
-    if (totalWeight <= 0) {
-      return const _Totals(protein: 0, carbs: 0, fats: 0, calories: 0);
-    }
-
-    // Per-gram totals (store calories as rounded per-gram).
-    final perGramCalories = cal / totalWeight;
-    return _Totals(
-      protein: p / totalWeight,
-      carbs: c / totalWeight,
-      fats: f / totalWeight,
-      calories: perGramCalories.round(),
-    );
-  }
-
   Future<_Totals> _getRecipeTotals(String recipeId) async {
     final cached = _recipeTotalsCache[recipeId];
     if (cached != null) return cached;
@@ -472,14 +450,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
       );
     }
     if (r.recipe != null && r.recipeId.isNotEmpty) {
-      final g = r.amountGrams;
-      final perGram = _recipePerGramTotalsFromNested(r.recipe!);
-      return (
-        p: perGram.protein * g,
-        c: perGram.carbs * g,
-        f: perGram.fats * g,
-        cal: perGram.calories * g,
-      );
+      return recipePortionMacros(r.recipe!.parts, r.amountGrams);
     }
     return (p: 0, c: 0, f: 0, cal: 0);
   }
@@ -500,13 +471,8 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     if (r.recipeId.isNotEmpty) {
       final grams = r.amountGrams;
       if (grams > 0 && r.recipe != null) {
-        final perGram = _recipePerGramTotalsFromNested(r.recipe!);
-        return (
-          p: perGram.protein * grams,
-          c: perGram.carbs * grams,
-          f: perGram.fats * grams,
-          cal: (perGram.calories * grams).round(),
-        );
+        final m = recipePortionMacros(r.recipe!.parts, grams);
+        return (p: m.p, c: m.c, f: m.f, cal: m.cal.round());
       } else {
         final t = await _getRecipeTotals(r.recipeId);
         return (p: t.protein, c: t.carbs, f: t.fats, cal: t.calories);
@@ -624,6 +590,8 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
           .delete()
           .eq('id', id)
           .eq('user_id', uid);
+      await NotificationService.cancelByKey('daily_logs:$id');
+      unawaited(ReminderSync.sync());
       if (!mounted) return;
       await _fetchFuelData();
       if (mounted && removedWasPlanned) {
@@ -781,6 +749,8 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
           .select();
 
       debugPrint('RESPONSE AFTER UPDATE: $response');
+      await NotificationService.cancelByKey('daily_logs:$recordId');
+      unawaited(ReminderSync.sync());
 
       await _fetchAndApplyDailyLogs();
 
@@ -792,6 +762,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
       // 2) Log DB error and surface via SnackBar.
       debugPrint('DB ERROR DURING TAKE: $e');
       if (!mounted) return;
+      unawaited(_fetchAndApplyDailyLogs()); // undo the optimistic change
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(supabaseWriteErrorMessage(e)),
@@ -1527,30 +1498,11 @@ class _MealLogSection extends StatefulWidget {
       f += e.ingredient!.fatPer100g * factor;
       cal += e.ingredient!.caloriesPer100g * factor;
     } else if (e.recipe != null && e.amountGrams > 0) {
-      double totalWeight = 0.0;
-      double rp = 0.0, rc = 0.0, rf = 0.0, rcal = 0.0;
-      for (final ri in e.recipe!.recipeIngredients) {
-        final ing = ri.ingredient;
-        if (ing == null) continue;
-        final g = ri.amountGrams;
-        if (g <= 0) continue;
-        totalWeight += g;
-        final factor = g / 100.0;
-        rp += ing.proteinPer100g * factor;
-        rc += ing.carbsPer100g * factor;
-        rf += ing.fatPer100g * factor;
-        rcal += ing.caloriesPer100g * factor;
-      }
-      if (totalWeight > 0) {
-        final perGramP = rp / totalWeight;
-        final perGramC = rc / totalWeight;
-        final perGramF = rf / totalWeight;
-        final perGramCal = rcal / totalWeight;
-        p += perGramP * e.amountGrams;
-        c += perGramC * e.amountGrams;
-        f += perGramF * e.amountGrams;
-        cal += perGramCal * e.amountGrams;
-      }
+      final m = recipePortionMacros(e.recipe!.parts, e.amountGrams);
+      p += m.p;
+      c += m.c;
+      f += m.f;
+      cal += m.cal;
     }
     out[0] += p;
     out[1] += c;
@@ -1752,8 +1704,13 @@ class _MealLogSectionState extends State<_MealLogSection> {
 class _FuelGramsDialog extends StatefulWidget {
   final String foodLabel;
   final LogIntakeTab initialTab;
+  final DateTime day;
 
-  const _FuelGramsDialog({required this.foodLabel, required this.initialTab});
+  const _FuelGramsDialog({
+    required this.foodLabel,
+    required this.initialTab,
+    required this.day,
+  });
 
   @override
   State<_FuelGramsDialog> createState() => _FuelGramsDialogState();
@@ -1770,6 +1727,7 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
   ScheduleSelection _schedule = const ScheduleSelection();
   late List<String> _units;
   late String _unit;
+  bool _amountMissing = false;
 
   static const _blocks = <String>['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT'];
   static String _fmtNowHhmm() {
@@ -1963,6 +1921,8 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                       style: const TextStyle(color: Color(0xFFE6EDF3)),
                       decoration: InputDecoration(
                         labelText: widget.foodLabel,
+                        errorText: _amountMissing ? loc.msgValidAmount : null,
+                        errorMaxLines: 3,
                         enabledBorder: const OutlineInputBorder(
                           borderRadius: BorderRadius.zero,
                           borderSide: BorderSide(
@@ -1982,6 +1942,7 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                   SizedBox(
                     width: 120,
                     child: DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _unit,
                       dropdownColor: bg,
                       decoration: InputDecoration(
@@ -2019,11 +1980,13 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                 ],
               ),
               const SizedBox(height: 12),
-              ReminderSection(
-                state: _reminder,
-                onChanged: (s) => setState(() => _reminder = s),
-              ),
-              const SizedBox(height: 12),
+              if (_selectedTab == LogIntakeTab.plan) ...[
+                ReminderSection(
+                  state: _reminder,
+                  onChanged: (s) => setState(() => _reminder = s),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (_selectedTab == LogIntakeTab.plan)
                 Container(
                   padding: const EdgeInsets.all(8),
@@ -2033,7 +1996,7 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
                   child: ScheduleSelector(
                     selection: _schedule,
                     onChanged: (s) => setState(() => _schedule = s),
-                    baseDate: DateTime.now(),
+                    baseDate: widget.day,
                   ),
                 )
               else
@@ -2061,6 +2024,13 @@ class _FuelGramsDialogState extends State<_FuelGramsDialog> {
         ),
         TextButton(
           onPressed: () {
+            final amount = double.tryParse(
+              _controller.text.trim().replaceAll(',', '.'),
+            );
+            if (amount == null || amount <= 0) {
+              setState(() => _amountMissing = true);
+              return;
+            }
             Navigator.of(context).pop((
               grams: _controller.text.trim(),
               reminder: _reminder,
@@ -2371,39 +2341,36 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
     );
   }
 
+  /// The day shown on the food screen, which new entries belong to.
+  DateTime get _sheetDay {
+    final d =
+        DateTime.tryParse(widget.consumedAtIsoUtc)?.toLocal() ?? DateTime.now();
+    return DateTime(d.year, d.month, d.day);
+  }
+
   Future<void> _handleFoodPickTap(_FoodPick item) async {
     final picked = await _promptGrams(
       item.name,
       initialTab: widget.planOnly ? LogIntakeTab.plan : LogIntakeTab.logNow,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     final grams = picked.grams;
     final unit = picked.unit;
 
-    final base = DateTime.tryParse(widget.consumedAtIsoUtc)?.toLocal();
-    final local = base ?? DateTime.now();
-
-    final logNow = picked.tab == LogIntakeTab.logNow;
+    // Nothing is eaten yet on a day to come: that is a plan.
+    final logNow =
+        picked.tab == LogIntakeTab.logNow && !_sheetDay.isAfter(DateTime.now());
     final intakeTod = picked.intakeTime;
-    final intakeLocal = DateTime(
-      local.year,
-      local.month,
-      local.day,
-      intakeTod.hour,
-      intakeTod.minute,
-    );
 
-    DateTime? reminderLocal;
-    int? reminderOffsetMinutes;
-    if (picked.reminder.enabled) {
-      if (picked.reminder.mode == ReminderMode.atConsumptionTime) {
-        reminderLocal = intakeLocal;
-        reminderOffsetMinutes = 0;
-      } else {
-        final off = picked.reminder.offsetMinutes;
-        reminderLocal = intakeLocal.subtract(Duration(minutes: off));
-        reminderOffsetMinutes = off;
-      }
+    // Food logged as eaten needs no reminder.
+    final reminderOffsetMinutes = !picked.reminder.enabled || logNow
+        ? null
+        : picked.reminder.mode == ReminderMode.atConsumptionTime
+        ? 0
+        : picked.reminder.offsetMinutes;
+    if (reminderOffsetMinutes != null) {
+      await NotificationService.prepareForReminder(context);
+      if (!mounted) return;
     }
 
     try {
@@ -2420,7 +2387,6 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
       }
 
       final rows = <Map<String, dynamic>>[];
-      final reminderLocals = <DateTime?>[];
 
       final dates = logNow
           ? <DateTime>[picked.targetDates.first]
@@ -2434,21 +2400,17 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           intakeTod.hour,
           intakeTod.minute,
         );
-        final reminderI = reminderLocal == null
-            ? null
-            : DateTime(
-                d.year,
-                d.month,
-                d.day,
-                reminderLocal.hour,
-                reminderLocal.minute,
-              );
         final isConsumedI = logNow;
 
-        final extraI = reminderI == null
+        // Counted back from each date, so a reminder before midnight falls on
+        // the previous day.
+        final extraI = reminderOffsetMinutes == null
             ? const <String, dynamic>{}
             : <String, dynamic>{
-                'reminder_at': reminderI.toUtc().toIso8601String(),
+                'reminder_at': intakeI
+                    .subtract(Duration(minutes: reminderOffsetMinutes))
+                    .toUtc()
+                    .toIso8601String(),
                 'reminder_offset_minutes': reminderOffsetMinutes,
               };
 
@@ -2468,47 +2430,10 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           ...extraI,
         };
         rows.add(payload);
-        reminderLocals.add(reminderI);
       }
 
-      final inserted = await _client
-          .from(widget.logsTable)
-          .insert(rows)
-          .select('id');
-      final insertedList = (inserted as List).cast<Map<String, dynamic>>();
-
-      if (!mounted) return;
-
-      for (var i = 0; i < insertedList.length; i++) {
-        final newId = (insertedList[i]['id'] ?? '').toString().trim();
-        final rLocal = (i < reminderLocals.length) ? reminderLocals[i] : null;
-        if (rLocal != null && newId.isNotEmpty) {
-          if (!mounted) return;
-          final target = (i < dates.length) ? dates[i] : DateTime.now();
-          await NotificationService.scheduleByKey(
-            key: 'daily_logs:$newId',
-            title: VitalityNotificationCopy.buildTitle(
-              VitalityCalendarCategory.fuel,
-            ),
-            body: VitalityNotificationCopy.buildBody(
-              category: VitalityCalendarCategory.fuel,
-              itemName: item.name,
-              amount: grams,
-              unit: unit,
-            ),
-            whenLocal: rLocal,
-            payload: {
-              'item_type': 'food',
-              'item_id': newId,
-              'target_date':
-                  '${target.year.toString().padLeft(4, '0')}-${target.month.toString().padLeft(2, '0')}-${target.day.toString().padLeft(2, '0')}',
-            },
-            alarmItemName: item.name,
-            alarmAmount: VitalityNotificationCopy.formatAmountForDisplay(grams),
-            alarmUnit: unit,
-          );
-        }
-      }
+      await _client.from(widget.logsTable).insert(rows);
+      unawaited(ReminderSync.sync());
 
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -2697,6 +2622,9 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
       }
       final consumedLocal = _editConsumedAtLocal ?? DateTime.now();
       final reminderLocal = _computeEditReminderAtLocal();
+      if (reminderLocal != null && !e.isConsumed) {
+        await NotificationService.prepareForReminder(context);
+      }
       await _client
           .from(widget.logsTable)
           .update({
@@ -2715,36 +2643,10 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           .eq('user_id', uid);
 
       if (!mounted) return;
-      await NotificationService.cancelByKey('daily_logs:${e.id}');
-      if (!mounted) return;
-      if (reminderLocal != null) {
-        final name = e.recipeId.isNotEmpty
-            ? (e.recipe?.name ?? context.l10n.recipe)
-            : (e.ingredient?.name ?? context.l10n.ingredient);
-        final grams = e.amountGrams;
-        await NotificationService.scheduleByKey(
-          key: 'daily_logs:${e.id}',
-          title: VitalityNotificationCopy.buildTitle(
-            VitalityCalendarCategory.fuel,
-          ),
-          body: VitalityNotificationCopy.buildBody(
-            category: VitalityCalendarCategory.fuel,
-            itemName: name,
-            amount: grams,
-            unit: 'g',
-          ),
-          whenLocal: reminderLocal,
-          payload: {
-            'item_type': 'food',
-            'item_id': e.id,
-            'target_date':
-                '${consumedLocal.year.toString().padLeft(4, '0')}-${consumedLocal.month.toString().padLeft(2, '0')}-${consumedLocal.day.toString().padLeft(2, '0')}',
-          },
-          alarmItemName: name,
-          alarmAmount: VitalityNotificationCopy.formatAmountForDisplay(grams),
-          alarmUnit: 'g',
-        );
+      if (reminderLocal == null) {
+        await NotificationService.cancelByKey('daily_logs:${e.id}');
       }
+      unawaited(ReminderSync.sync());
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (err) {
@@ -3193,7 +3095,11 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
         >(
           context: context,
           builder: (context) =>
-              _FuelGramsDialog(foodLabel: label, initialTab: initialTab),
+              _FuelGramsDialog(
+                foodLabel: label,
+                initialTab: initialTab,
+                day: _sheetDay,
+              ),
         );
     if (res == null) return null;
     final raw = res.grams.trim();
@@ -3226,8 +3132,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
     }
 
     final intakeTime = _FuelGramsDialogState._parseHhmm(res.timeText);
-    final baseDate = DateTime.now();
-    final baseDateOnly = DateTime(baseDate.year, baseDate.month, baseDate.day);
+    final baseDateOnly = _sheetDay;
     final targetDates = res.tab == LogIntakeTab.plan
         ? res.schedule.resolveDates(baseDateOnly)
         : <DateTime>[baseDateOnly];
@@ -3301,6 +3206,9 @@ class _Recipe {
     required this.fats,
     required this.recipeIngredients,
   });
+
+  Iterable<({double grams, Ingredient? food})> get parts => recipeIngredients
+      .map((ri) => (grams: ri.amountGrams, food: ri.ingredient));
 
   const _Recipe.empty()
     : id = '',

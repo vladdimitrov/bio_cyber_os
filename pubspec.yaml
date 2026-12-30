@@ -82,6 +82,8 @@ flutter:
   assets:
     - assets/images/heart_logo_transparent.png
     - assets/images/andr_ico.png
+    # Embedded in PDF reports; includes Cyrillic. Apache License 2.0.
+    - assets/fonts/
 
 flutter_launcher_icons:
   android: true
