@@ -1,3 +1,4 @@
+import '../../../core/widgets/cyber_ui.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -71,17 +72,11 @@ class _ActionButton extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
+  Widget build(BuildContext context) => CyberButton(
+    label: label,
+    icon: icon,
     onPressed: onPressed,
-    icon: Icon(icon, size: 18),
-    label: Text(label, textAlign: TextAlign.center),
-    style: OutlinedButton.styleFrom(
-      foregroundColor: color,
-      side: BorderSide(color: onPressed == null ? Colors.white24 : color),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-      textStyle: _mono(color, 12, bold: true),
-    ),
+    primary: color == AppColors.cyberGold || icon == Icons.event,
   );
 }
 
@@ -390,7 +385,11 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
                 style: _mono(AppColors.cyberGold, 15, bold: true),
               ),
               const SizedBox(height: 4),
-              Text(l.aiEstimateNote, style: _mono(_dim, 11)),
+              CyberStatusChip(
+                label: l.aiEstimateNote,
+                color: Colors.amber,
+                icon: Icons.info_outline,
+              ),
               const SizedBox(height: 12),
               if (widget.canLogAsEaten) ...[
                 _ActionButton(
@@ -417,64 +416,77 @@ class _MealPhotoScreenState extends State<MealPhotoScreen> with _PhotoTask {
 
   Widget _itemTile(AppLocalizations l, _EditableItem i) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      children: [
-        Checkbox(
-          value: i.selected,
-          activeColor: _cyan,
-          checkColor: Colors.black,
-          onChanged: i.canSave
-              ? (v) => setState(() => i.selected = v ?? false)
-              : null,
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(i.item.name, style: _mono(_cyan, 14, bold: true)),
-              if (i.canSave) ...[
-                Text(
-                  l.mealPhotoItemDetails(
-                    (i.item.kcal * i.weight / 100).round().toString(),
-                    i.item.gramsMin.round().toString(),
-                    i.item.gramsMax.round().toString(),
-                  ),
-                  style: _mono(_dim, 11),
-                ),
-                Text(
-                  l.mealPhotoPer100(
-                    MacroDisplay.macroLine(
-                      i.item.protein,
-                      i.item.carbs,
-                      i.item.fat,
-                      i.item.kcal,
-                      estimated: true,
+    child: CyberProductCard(
+      child: Row(
+        children: [
+          Checkbox(
+            value: i.selected,
+            activeColor: _cyan,
+            checkColor: Colors.black,
+            onChanged: i.canSave
+                ? (v) => setState(() => i.selected = v ?? false)
+                : null,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(i.item.name, style: _mono(_cyan, 14, bold: true)),
+                if (i.canSave) ...[
+                  Text(
+                    l.mealPhotoItemDetails(
+                      (i.item.kcal * i.weight / 100).round().toString(),
+                      i.item.gramsMin.round().toString(),
+                      i.item.gramsMax.round().toString(),
                     ),
+                    style: _mono(_dim, 11),
                   ),
-                  style: _mono(Colors.white54, 11),
-                ),
+                  Text(
+                    l.mealPhotoPer100(
+                      MacroDisplay.macroLine(
+                        i.item.protein,
+                        i.item.carbs,
+                        i.item.fat,
+                        i.item.kcal,
+                        estimated: true,
+                      ),
+                    ),
+                    style: _mono(Colors.white54, 11),
+                  ),
+                ],
+                if (i.item.check == NutritionCheck.doubtful)
+                  Text(
+                    l.mealPhotoDoubtful,
+                    style: _mono(Colors.orangeAccent, 11),
+                  ),
+                if (!i.canSave)
+                  Text(
+                    l.mealPhotoImpossible,
+                    style: _mono(Colors.redAccent, 11),
+                  ),
+                if (i.weight > MealItem.maxGrams)
+                  Text(l.mealPhotoTooHeavy, style: _mono(Colors.redAccent, 11)),
               ],
-              if (i.item.check == NutritionCheck.doubtful)
-                Text(l.mealPhotoDoubtful, style: _mono(Colors.orangeAccent, 11)),
-              if (!i.canSave)
-                Text(l.mealPhotoImpossible, style: _mono(Colors.redAccent, 11)),
-              if (i.weight > MealItem.maxGrams)
-                Text(l.mealPhotoTooHeavy, style: _mono(Colors.redAccent, 11)),
-            ],
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 92,
-          child: TextField(
-            controller: i.grams,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: _mono(_cyan, 15),
-            decoration: _box('', suffix: 'g'),
-            onChanged: (_) => setState(() {}),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 92,
+            child: TextField(
+              controller: i.grams,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: _mono(_cyan, 15),
+              decoration: _box(
+                cyberTr(context, 'Weight', 'Тегло'),
+                suffix: 'g',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

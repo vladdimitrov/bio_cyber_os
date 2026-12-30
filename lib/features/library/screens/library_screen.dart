@@ -1,3 +1,7 @@
+import '../../../core/services/food_illustration.dart';
+import '../../../core/services/product_photo.dart';
+import '../../../core/widgets/product_photo.dart';
+import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -214,6 +218,15 @@ Future<bool> _showExternalCatalogImportDialog(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (product.imageUrl != null)
+                Center(
+                  child: ProductPhoto(
+                    url: product.imageUrl,
+                    size: 130,
+                    showSource: true,
+                  ),
+                ),
+              const SizedBox(height: 8),
               Text(
                 product.sourceLabel.toUpperCase(),
                 style: const TextStyle(
@@ -517,6 +530,19 @@ class _LibraryScreenState extends State<LibraryScreen>
   late final TabController _tabController;
 
   int _reloadTick = 0;
+  final _initialSearch = List<String>.filled(4, '');
+  Future<void> _searchAll() async {
+    final hit = await showSearch<(int, String)?>(
+      context: context,
+      delegate: _CatalogSearchDelegate(context),
+    );
+    if (hit == null || !mounted) return;
+    setState(() {
+      _initialSearch[hit.$1] = hit.$2;
+      _reloadTick++;
+      _tabController.index = hit.$1;
+    });
+  }
 
   @override
   void initState() {
@@ -542,11 +568,20 @@ class _LibraryScreenState extends State<LibraryScreen>
       backgroundColor: bg,
       appBar: AppBar(
         title: Text(l10n.screenLibrary),
+        actions: [
+          IconButton(
+            onPressed: _searchAll,
+            icon: const Icon(Icons.search),
+            tooltip: cyberTr(context, "Search all", "Търси навсякъде"),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: cyan,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: const Color(0xFF8A9BAD),
-          indicatorColor: cyan,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           labelStyle: const TextStyle(
             fontWeight: FontWeight.w800,
             letterSpacing: 1.0,
@@ -601,15 +636,25 @@ class _LibraryScreenState extends State<LibraryScreen>
         controller: _tabController,
         children: [
           _IngredientsTab(
+            initialSearch: _initialSearch[0],
             key: ValueKey('ing-$_reloadTick'),
             onChanged: _reload,
           ),
-          _RecipesTab(key: ValueKey('rec-$_reloadTick'), onChanged: _reload),
+          _RecipesTab(
+            initialSearch: _initialSearch[1],
+            key: ValueKey('rec-$_reloadTick'),
+            onChanged: _reload,
+          ),
           _SupplementsTab(
+            initialSearch: _initialSearch[2],
             key: ValueKey('sup-$_reloadTick'),
             onChanged: _reload,
           ),
-          _MedsTab(key: ValueKey('med-$_reloadTick'), onChanged: _reload),
+          _MedsTab(
+            initialSearch: _initialSearch[3],
+            key: ValueKey('med-$_reloadTick'),
+            onChanged: _reload,
+          ),
         ],
       ),
     );
@@ -618,8 +663,9 @@ class _LibraryScreenState extends State<LibraryScreen>
 
 class _MedsTab extends StatefulWidget {
   final VoidCallback onChanged;
+  final String initialSearch;
 
-  const _MedsTab({super.key, required this.onChanged});
+  const _MedsTab({super.key, required this.onChanged, this.initialSearch = ""});
 
   @override
   State<_MedsTab> createState() => _MedsTabState();
@@ -663,24 +709,15 @@ class _MedsTabState extends State<_MedsTab> {
     final uid = _client.auth.currentUser?.id;
     final isSystem = userId == null;
     final isPersonal = !isSystem && uid != null && userId.toString() == uid;
-    final label = isSystem ? 'SYSTEM' : (isPersonal ? 'PERSONAL' : 'SHARED');
+    final label = isSystem
+        ? cyberTr(context, 'Catalog', 'Каталог')
+        : (isPersonal
+              ? cyberTr(context, 'Personal', 'Личен')
+              : cyberTr(context, 'Shared', 'Споделен'));
     final color = isSystem
         ? const Color(0xFF757575)
         : (isPersonal ? cyan : const Color(0xFF88CCFF));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(border: Border.all(color: color, width: 1)),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
+    return CyberStatusChip(label: label, color: color);
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
@@ -691,6 +728,7 @@ class _MedsTabState extends State<_MedsTab> {
   @override
   void initState() {
     super.initState();
+    _searchCtrl.text = widget.initialSearch;
     _future = _load();
   }
 
@@ -705,7 +743,6 @@ class _MedsTabState extends State<_MedsTab> {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00E5E8);
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
@@ -760,99 +797,133 @@ class _MedsTabState extends State<_MedsTab> {
                 final canEditDelete =
                     !isSystem && uid != null && ownerId.toString() == uid;
 
-                return ListTile(
-                  leading: const Icon(
-                    Icons.medication_liquid_outlined,
-                    color: cyan,
-                  ),
-                  title: Text(
-                    name,
-                    style: const TextStyle(
-                      color: Color(0xFFE6EDF3),
-
-                      letterSpacing: 0.6,
+                return CyberProductCard(
+                  child: ListTile(
+                    leading: ProductPhoto(
+                      url: catalogPhotoUrl(r['image_url']),
+                      path: r['photo_path']?.toString(),
+                      fallback: Icons.medication_liquid_outlined,
                     ),
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: _ownershipBadge(ownerId),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (canEditDelete) ...[
-                        IconButton(
-                          tooltip: 'Edit',
-                          onPressed: () async {
-                            final changed = await showDialog<bool>(
-                              context: context,
-                              builder: (_) => _MedicationDialog(existing: r),
-                            );
-                            if (changed == true) {
-                              await _refresh();
-                              widget.onChanged();
-                            }
-                          },
-                          icon: const Icon(Icons.edit, color: cyan),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete',
-                          onPressed: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            final ok = await _confirmDeleteDialog(
-                              context,
-                              title: 'DELETE MED',
-                              body: name,
-                            );
-                            if (!ok) return;
-                            setState(() {
-                              _rows = _rows
-                                  .where(
-                                    (x) => (x['id'] ?? '').toString() != id,
-                                  )
-                                  .toList(growable: false);
-                              _future = Future.value(_rows);
-                            });
-                            try {
-                              await _client
-                                  .from('medications')
-                                  .delete()
-                                  .eq('id', r['id']);
-                              if (mounted) _refresh();
-                            } on PostgrestException catch (e) {
-                              if (!mounted) return;
-                              if (e.code == '23503') {
-                                messenger.showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Error: Cannot delete a med that is already logged.',
-                                    ),
-                                    backgroundColor: Colors.redAccent,
-                                    duration: Duration(seconds: 4),
+                    title: Text(
+                      name,
+                      style: const TextStyle(
+                        color: Color(0xFFE6EDF3),
+
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: _ownershipBadge(ownerId),
+                    ),
+                    trailing: canEditDelete
+                        ? PopupMenuButton<int>(
+                            tooltip: cyberTr(context, 'Actions', 'Действия'),
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 0,
+                                child: ListTile(
+                                  leading: const Icon(Icons.edit_outlined),
+                                  title: Text(
+                                    cyberTr(context, 'Edit', 'Редактирай'),
                                   ),
-                                );
-                              } else {
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text('DB Error: ${e.message}'),
-                                    backgroundColor: Colors.red,
-                                  ),
-                                );
-                              }
-                            } catch (e) {
-                              if (!mounted) return;
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text('Error: $e'),
-                                  backgroundColor: Colors.red,
                                 ),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                        ),
-                      ],
-                    ],
+                              ),
+                              PopupMenuItem(
+                                value: 1,
+                                child: ListTile(
+                                  leading: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.redAccent,
+                                  ),
+                                  title: Text(
+                                    cyberTr(context, 'Delete', 'Изтрий'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onSelected: (value) async {
+                              if (value == 0) {
+                                await (() async {
+                                  final changed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (_) =>
+                                        _MedicationDialog(existing: r),
+                                  );
+                                  if (changed == true) {
+                                    await _refresh();
+                                    widget.onChanged();
+                                  }
+                                })();
+                              } else {
+                                await (() async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  final ok = await _confirmDeleteDialog(
+                                    context,
+                                    title: 'DELETE MED',
+                                    body: name,
+                                  );
+                                  if (!ok) return;
+                                  setState(() {
+                                    _rows = _rows
+                                        .where(
+                                          (x) =>
+                                              (x['id'] ?? '').toString() != id,
+                                        )
+                                        .toList(growable: false);
+                                    _future = Future.value(_rows);
+                                  });
+                                  try {
+                                    final deleted = await _client
+                                        .from('medications')
+                                        .delete()
+                                        .eq('id', r['id'])
+                                        .select('id');
+                                    if (deleted.isNotEmpty) {
+                                      await removeOwnedProductPhoto(
+                                        _client,
+                                        r['photo_path'],
+                                      );
+                                    }
+                                    if (mounted) _refresh();
+                                  } on PostgrestException catch (e) {
+                                    if (!mounted) return;
+                                    if (e.code == '23503') {
+                                      messenger.showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Error: Cannot delete a med that is already logged.',
+                                          ),
+                                          backgroundColor: Colors.redAccent,
+                                          duration: Duration(seconds: 4),
+                                        ),
+                                      );
+                                    } else {
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'DB Error: ${e.message}',
+                                          ),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text('Error: $e'),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                })();
+                              }
+                            },
+                          )
+                        : null,
                   ),
                 );
               },
@@ -866,7 +937,11 @@ class _MedsTabState extends State<_MedsTab> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: BioCyberSearchBar(
                 controller: _searchCtrl,
-                hintText: 'SEARCH MEDS…',
+                hintText: cyberTr(
+                  context,
+                  'Search medications',
+                  'Търси лекарства',
+                ),
                 onChanged: (_) => setState(() {}),
                 isLookupBusy: _barcodeLookupBusy,
                 suffix: IconButton(
@@ -940,8 +1015,13 @@ void _showSaveError(BuildContext context, Object e) {
 
 class _IngredientsTab extends StatefulWidget {
   final VoidCallback onChanged;
+  final String initialSearch;
 
-  const _IngredientsTab({super.key, required this.onChanged});
+  const _IngredientsTab({
+    super.key,
+    required this.onChanged,
+    this.initialSearch = "",
+  });
 
   @override
   State<_IngredientsTab> createState() => _IngredientsTabState();
@@ -984,37 +1064,26 @@ class _IngredientsTabState extends State<_IngredientsTab> {
     final uid = _client.auth.currentUser?.id;
     final isSystem = userId == null;
     final isPersonal = !isSystem && uid != null && userId.toString() == uid;
-    final label = isSystem ? 'SYSTEM' : (isPersonal ? 'PERSONAL' : 'SHARED');
+    final label = isSystem
+        ? cyberTr(context, 'Catalog', 'Каталог')
+        : (isPersonal
+              ? cyberTr(context, 'Personal', 'Личен')
+              : cyberTr(context, 'Shared', 'Споделен'));
     final color = isSystem
         ? const Color(0xFF757575)
         : (isPersonal ? cyan : const Color(0xFF88CCFF));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(border: Border.all(color: color, width: 1)),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
+    return CyberStatusChip(label: label, color: color);
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final data = await _client
-        .from('ingredients')
-        .select()
-        .order('name');
+    final data = await _client.from('ingredients').select().order('name');
     return (data as List).cast<Map<String, dynamic>>();
   }
 
   @override
   void initState() {
     super.initState();
+    _searchCtrl.text = widget.initialSearch;
     _future = _load();
   }
 
@@ -1024,7 +1093,6 @@ class _IngredientsTabState extends State<_IngredientsTab> {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00E5E8);
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
@@ -1080,108 +1148,173 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                 final isSystem = ownerId == null;
                 final canEditDelete =
                     !isSystem && uid != null && ownerId.toString() == uid;
-                return ListTile(
-                  title: Text(
-                    name,
-                    style: const TextStyle(
-                      color: Color(0xFFE6EDF3),
-
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      _ownershipBadge(ownerId),
-                      const SizedBox(height: 6),
-                      Text(
-                        MacroDisplay.macroLine(
-                          MacroDisplay.asDouble(r['protein_per_100g']),
-                          MacroDisplay.asDouble(r['carbs_per_100g']),
-                          MacroDisplay.asDouble(r['fat_per_100g']),
-                          MacroDisplay.asDouble(r['calories_per_100g']),
-                          estimated: ingRow.isEstimated,
-                        ),
-                        style: const TextStyle(
-                          color: Color(0xFF757575),
-
-                          fontSize: 12,
-                        ),
+                return CyberProductCard(
+                  child: ListTile(
+                    leading: ProductPhoto(
+                      url: catalogPhotoUrl(r['image_url']),
+                      path: r['photo_path']?.toString(),
+                      fallback: Icons.restaurant_outlined,
+                      foodIllustrationIndex: foodIllustrationIndex(
+                        name: name,
+                        barcode: r['barcode'],
+                        brand: r['brand'],
                       ),
-                      if (ingRow.isEstimated)
+                    ),
+                    title: Text(
+                      name,
+                      style: const TextStyle(
+                        color: Color(0xFFE6EDF3),
+
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _ownershipBadge(ownerId),
+                            if (catalogPhotoUrl(r['image_url']) == null &&
+                                (r['photo_path']?.toString().trim() ?? '')
+                                    .isEmpty &&
+                                foodIllustrationIndex(
+                                      name: name,
+                                      barcode: r['barcode'],
+                                      brand: r['brand'],
+                                    ) !=
+                                    null)
+                              CyberStatusChip(
+                                label: cyberTr(
+                                  context,
+                                  'AI image',
+                                  'AI изображение',
+                                ),
+                                color: Theme.of(context).colorScheme.secondary,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
                         Text(
-                          AppLocalizations.of(context)!.aiEstimateLibrary,
+                          MacroDisplay.macroLine(
+                            MacroDisplay.asDouble(r['protein_per_100g']),
+                            MacroDisplay.asDouble(r['carbs_per_100g']),
+                            MacroDisplay.asDouble(r['fat_per_100g']),
+                            MacroDisplay.asDouble(r['calories_per_100g']),
+                            estimated: ingRow.isEstimated,
+                          ),
                           style: const TextStyle(
-                            color: Color(0xFF88CCFF),
-                            fontSize: 11,
+                            color: Color(0xFF757575),
+
+                            fontSize: 12,
                           ),
                         ),
-                      const SizedBox(height: 4),
-                      DietIndicatorBadges(
-                        isGlutenFree: ingRow.isGlutenFree,
-                        glycemicIndex: ingRow.glycemicIndex,
-                        allergenLevel: ingRow.allergenLevel,
-                      ),
-                    ],
-                  ),
-                  isThreeLine: true,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (canEditDelete) ...[
-                        IconButton(
-                          tooltip: 'Edit',
-                          onPressed: () async {
-                            final changed = await showDialog<bool>(
-                              context: context,
-                              builder: (_) => _IngredientDialog(existing: r),
-                            );
-                            if (changed == true) {
-                              _refresh();
-                              widget.onChanged();
-                            }
-                          },
-                          icon: const Icon(Icons.edit, color: cyan),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete',
-                          onPressed: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            final ok = await _confirmDeleteDialog(
-                              context,
-                              title: 'DELETE INGREDIENT',
-                              body: name,
-                            );
-                            if (!ok) return;
-                            try {
-                              await _client
-                                  .from('ingredients')
-                                  .delete()
-                                  .eq('id', id);
-                              if (!mounted) return;
-                              setState(() {
-                                _future = _load();
-                              });
-                              widget.onChanged();
-                            } catch (e) {
-                              if (!mounted) return;
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(supabaseWriteErrorMessage(e)),
-                                  backgroundColor: Colors.redAccent,
-                                  showCloseIcon: true,
-                                ),
-                              );
-                              setState(() {
-                                _future = _load();
-                              });
-                            }
-                          },
-                          icon: const Icon(Icons.delete, color: Colors.red),
+                        if (ingRow.isEstimated)
+                          Text(
+                            AppLocalizations.of(context)!.aiEstimateLibrary,
+                            style: const TextStyle(
+                              color: Color(0xFF88CCFF),
+                              fontSize: 11,
+                            ),
+                          ),
+                        const SizedBox(height: 4),
+                        DietIndicatorBadges(
+                          isGlutenFree: ingRow.isGlutenFree,
+                          glycemicIndex: ingRow.glycemicIndex,
+                          allergenLevel: ingRow.allergenLevel,
                         ),
                       ],
-                    ],
+                    ),
+                    isThreeLine: true,
+                    trailing: canEditDelete
+                        ? PopupMenuButton<int>(
+                            tooltip: cyberTr(context, 'Actions', 'Действия'),
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 0,
+                                child: ListTile(
+                                  leading: const Icon(Icons.edit_outlined),
+                                  title: Text(
+                                    cyberTr(context, 'Edit', 'Редактирай'),
+                                  ),
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 1,
+                                child: ListTile(
+                                  leading: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.redAccent,
+                                  ),
+                                  title: Text(
+                                    cyberTr(context, 'Delete', 'Изтрий'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onSelected: (value) async {
+                              if (value == 0) {
+                                await (() async {
+                                  final changed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (_) =>
+                                        _IngredientDialog(existing: r),
+                                  );
+                                  if (changed == true) {
+                                    _refresh();
+                                    widget.onChanged();
+                                  }
+                                })();
+                              } else {
+                                await (() async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  final ok = await _confirmDeleteDialog(
+                                    context,
+                                    title: 'DELETE INGREDIENT',
+                                    body: name,
+                                  );
+                                  if (!ok) return;
+                                  try {
+                                    final deleted = await _client
+                                        .from('ingredients')
+                                        .delete()
+                                        .eq('id', id)
+                                        .select('id');
+                                    if (deleted.isNotEmpty) {
+                                      await removeOwnedProductPhoto(
+                                        _client,
+                                        r['photo_path'],
+                                      );
+                                    }
+                                    if (!mounted) return;
+                                    setState(() {
+                                      _future = _load();
+                                    });
+                                    widget.onChanged();
+                                  } catch (e) {
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          supabaseWriteErrorMessage(e),
+                                        ),
+                                        backgroundColor: Colors.redAccent,
+                                        showCloseIcon: true,
+                                      ),
+                                    );
+                                    setState(() {
+                                      _future = _load();
+                                    });
+                                  }
+                                })();
+                              }
+                            },
+                          )
+                        : null,
                   ),
                 );
               },
@@ -1195,7 +1328,11 @@ class _IngredientsTabState extends State<_IngredientsTab> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: BioCyberSearchBar(
                 controller: _searchCtrl,
-                hintText: 'SEARCH INGREDIENTS…',
+                hintText: cyberTr(
+                  context,
+                  'Search ingredients',
+                  'Търси съставки',
+                ),
                 onChanged: (_) => setState(() {}),
                 isLookupBusy: _barcodeLookupBusy,
                 suffix: IconButton(
@@ -1216,8 +1353,13 @@ class _IngredientsTabState extends State<_IngredientsTab> {
 
 class _RecipesTab extends StatefulWidget {
   final VoidCallback onChanged;
+  final String initialSearch;
 
-  const _RecipesTab({super.key, required this.onChanged});
+  const _RecipesTab({
+    super.key,
+    required this.onChanged,
+    this.initialSearch = "",
+  });
 
   @override
   State<_RecipesTab> createState() => _RecipesTabState();
@@ -1239,24 +1381,15 @@ class _RecipesTabState extends State<_RecipesTab> {
     final uid = _client.auth.currentUser?.id;
     final isSystem = userId == null;
     final isPersonal = !isSystem && uid != null && userId.toString() == uid;
-    final label = isSystem ? 'SYSTEM' : (isPersonal ? 'PERSONAL' : 'SHARED');
+    final label = isSystem
+        ? cyberTr(context, 'Catalog', 'Каталог')
+        : (isPersonal
+              ? cyberTr(context, 'Personal', 'Личен')
+              : cyberTr(context, 'Shared', 'Споделен'));
     final color = isSystem
         ? const Color(0xFF757575)
         : (isPersonal ? cyan : const Color(0xFF88CCFF));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(border: Border.all(color: color, width: 1)),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
+    return CyberStatusChip(label: label, color: color);
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
@@ -1272,6 +1405,7 @@ class _RecipesTabState extends State<_RecipesTab> {
   @override
   void initState() {
     super.initState();
+    _searchCtrl.text = widget.initialSearch;
     _future = _load();
   }
 
@@ -1281,7 +1415,6 @@ class _RecipesTabState extends State<_RecipesTab> {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00E5E8);
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
@@ -1334,136 +1467,181 @@ class _RecipesTabState extends State<_RecipesTab> {
                 final isSystem = ownerId == null;
                 final canEditDelete =
                     !isSystem && uid != null && ownerId.toString() == uid;
-                return ListTile(
-                  title: Text(
-                    name,
-                    style: const TextStyle(
-                      color: Color(0xFFE6EDF3),
-
-                      letterSpacing: 0.6,
+                return CyberProductCard(
+                  child: ListTile(
+                    leading: ProductPhoto(
+                      url: catalogPhotoUrl(r['image_url']),
+                      path: r['photo_path']?.toString(),
+                      fallback: Icons.menu_book_outlined,
                     ),
-                  ),
-                  subtitle: () {
-                    final ri = r['recipe_ingredients'];
-                    double tp = 0, tc = 0, tf = 0, tcal = 0;
-                    final parts = <String>[];
-                    double totalGrams = 0.0;
-                    if (ri is List) {
-                      for (final x in ri) {
-                        if (x is! Map<String, dynamic>) continue;
-                        final ing = x['ingredients'];
-                        final ingName = ing is Map<String, dynamic>
-                            ? (ing['name'] ?? '').toString()
-                            : '';
-                        final g = MacroDisplay.asDouble(x['amount_grams']);
-                        totalGrams += g;
-                        if (ing is Map<String, dynamic>) {
-                          final factor = g / 100.0;
-                          tp +=
-                              MacroDisplay.asDouble(ing['protein_per_100g']) *
-                              factor;
-                          tc +=
-                              MacroDisplay.asDouble(ing['carbs_per_100g']) *
-                              factor;
-                          tf +=
-                              MacroDisplay.asDouble(ing['fat_per_100g']) *
-                              factor;
-                          tcal +=
-                              MacroDisplay.asDouble(ing['calories_per_100g']) *
-                              factor;
-                        }
-                        if (ingName.isNotEmpty) {
-                          parts.add('$ingName (${MacroDisplay.fmt(g)}g)');
+                    title: Text(
+                      name,
+                      style: const TextStyle(
+                        color: Color(0xFFE6EDF3),
+
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    subtitle: () {
+                      final ri = r['recipe_ingredients'];
+                      double tp = 0, tc = 0, tf = 0, tcal = 0;
+                      final parts = <String>[];
+                      double totalGrams = 0.0;
+                      if (ri is List) {
+                        for (final x in ri) {
+                          if (x is! Map<String, dynamic>) continue;
+                          final ing = x['ingredients'];
+                          final ingName = ing is Map<String, dynamic>
+                              ? (ing['name'] ?? '').toString()
+                              : '';
+                          final g = MacroDisplay.asDouble(x['amount_grams']);
+                          totalGrams += g;
+                          if (ing is Map<String, dynamic>) {
+                            final factor = g / 100.0;
+                            tp +=
+                                MacroDisplay.asDouble(ing['protein_per_100g']) *
+                                factor;
+                            tc +=
+                                MacroDisplay.asDouble(ing['carbs_per_100g']) *
+                                factor;
+                            tf +=
+                                MacroDisplay.asDouble(ing['fat_per_100g']) *
+                                factor;
+                            tcal +=
+                                MacroDisplay.asDouble(
+                                  ing['calories_per_100g'],
+                                ) *
+                                factor;
+                          }
+                          if (ingName.isNotEmpty) {
+                            parts.add('$ingName (${MacroDisplay.fmt(g)}g)');
+                          }
                         }
                       }
-                    }
-                    final macroLine = MacroDisplay.macroLine(tp, tc, tf, tcal);
-                    final detail =
-                        'Total weight: ${MacroDisplay.fmt(totalGrams)}g | ${parts.join(', ')}';
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 4),
-                        _ownershipBadge(ownerId),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Recipe total: $macroLine',
-                          style: const TextStyle(
-                            color: Color(0xFF757575),
-
-                            fontSize: 12,
-                          ),
-                        ),
-                        if (parts.isNotEmpty)
+                      final macroLine = MacroDisplay.macroLine(
+                        tp,
+                        tc,
+                        tf,
+                        tcal,
+                      );
+                      final detail =
+                          'Total weight: ${MacroDisplay.fmt(totalGrams)}g | ${parts.join(', ')}';
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          _ownershipBadge(ownerId),
+                          const SizedBox(height: 6),
                           Text(
-                            detail,
+                            'Recipe total: $macroLine',
                             style: const TextStyle(
-                              color: Color(0xFF314453),
+                              color: Color(0xFF757575),
 
-                              fontSize: 11,
+                              fontSize: 12,
                             ),
                           ),
-                      ],
-                    );
-                  }(),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (canEditDelete) ...[
-                        IconButton(
-                          tooltip: 'Edit',
-                          onPressed: () async {
-                            const bg = Color(0xFF070B12);
-                            final changed = await showModalBottomSheet<bool>(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: bg,
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.zero,
+                          if (parts.isNotEmpty)
+                            Text(
+                              detail,
+                              style: const TextStyle(
+                                color: Color(0xFF314453),
+
+                                fontSize: 11,
                               ),
-                              builder: (_) =>
-                                  _RecipeBuilderSheet(existingRecipe: r),
-                            );
-                            if (changed == true) {
-                              _refresh();
-                              widget.onChanged();
-                            }
-                          },
-                          icon: const Icon(Icons.edit, color: cyan),
-                        ),
-                        IconButton(
-                          tooltip: 'Delete',
-                          onPressed: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            final ok = await _confirmDeleteDialog(
-                              context,
-                              title: 'DELETE RECIPE',
-                              body: name,
-                            );
-                            if (!ok) return;
-                            try {
-                              await _client
-                                  .from('recipes')
-                                  .delete()
-                                  .eq('id', id);
-                              if (!mounted) return;
-                              widget.onChanged();
-                            } catch (e) {
-                              if (!mounted) return;
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(supabaseWriteErrorMessage(e)),
-                                  backgroundColor: Colors.redAccent,
-                                  showCloseIcon: true,
+                            ),
+                        ],
+                      );
+                    }(),
+                    trailing: canEditDelete
+                        ? PopupMenuButton<int>(
+                            tooltip: cyberTr(context, 'Actions', 'Действия'),
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 0,
+                                child: ListTile(
+                                  leading: const Icon(Icons.edit_outlined),
+                                  title: Text(
+                                    cyberTr(context, 'Edit', 'Редактирай'),
+                                  ),
                                 ),
-                              );
-                            }
-                            _refresh();
-                          },
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                        ),
-                      ],
-                    ],
+                              ),
+                              PopupMenuItem(
+                                value: 1,
+                                child: ListTile(
+                                  leading: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.redAccent,
+                                  ),
+                                  title: Text(
+                                    cyberTr(context, 'Delete', 'Изтрий'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onSelected: (value) async {
+                              if (value == 0) {
+                                await (() async {
+                                  const bg = Color(0xFF070B12);
+                                  final changed =
+                                      await showModalBottomSheet<bool>(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        backgroundColor: bg,
+                                        shape: const RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.zero,
+                                        ),
+                                        builder: (_) => _RecipeBuilderSheet(
+                                          existingRecipe: r,
+                                        ),
+                                      );
+                                  if (changed == true) {
+                                    _refresh();
+                                    widget.onChanged();
+                                  }
+                                })();
+                              } else {
+                                await (() async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  final ok = await _confirmDeleteDialog(
+                                    context,
+                                    title: 'DELETE RECIPE',
+                                    body: name,
+                                  );
+                                  if (!ok) return;
+                                  try {
+                                    final deleted = await _client
+                                        .from('recipes')
+                                        .delete()
+                                        .eq('id', id)
+                                        .select('id');
+                                    if (deleted.isNotEmpty) {
+                                      await removeOwnedProductPhoto(
+                                        _client,
+                                        r['photo_path'],
+                                      );
+                                    }
+                                    if (!mounted) return;
+                                    widget.onChanged();
+                                  } catch (e) {
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          supabaseWriteErrorMessage(e),
+                                        ),
+                                        backgroundColor: Colors.redAccent,
+                                        showCloseIcon: true,
+                                      ),
+                                    );
+                                  }
+                                  if (mounted) _refresh();
+                                })();
+                              }
+                            },
+                          )
+                        : null,
                   ),
                 );
               },
@@ -1491,8 +1669,13 @@ class _RecipesTabState extends State<_RecipesTab> {
 
 class _SupplementsTab extends StatefulWidget {
   final VoidCallback onChanged;
+  final String initialSearch;
 
-  const _SupplementsTab({super.key, required this.onChanged});
+  const _SupplementsTab({
+    super.key,
+    required this.onChanged,
+    this.initialSearch = "",
+  });
 
   @override
   State<_SupplementsTab> createState() => _SupplementsTabState();
@@ -1532,24 +1715,15 @@ class _SupplementsTabState extends State<_SupplementsTab> {
     final uid = _client.auth.currentUser?.id;
     final isSystem = userId == null;
     final isPersonal = !isSystem && uid != null && userId.toString() == uid;
-    final label = isSystem ? 'SYSTEM' : (isPersonal ? 'PERSONAL' : 'SHARED');
+    final label = isSystem
+        ? cyberTr(context, 'Catalog', 'Каталог')
+        : (isPersonal
+              ? cyberTr(context, 'Personal', 'Личен')
+              : cyberTr(context, 'Shared', 'Споделен'));
     final color = isSystem
         ? const Color(0xFF757575)
         : (isPersonal ? cyan : const Color(0xFF88CCFF));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(border: Border.all(color: color, width: 1)),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
+    return CyberStatusChip(label: label, color: color);
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
@@ -1560,6 +1734,7 @@ class _SupplementsTabState extends State<_SupplementsTab> {
   @override
   void initState() {
     super.initState();
+    _searchCtrl.text = widget.initialSearch;
     _future = _load();
   }
 
@@ -1574,7 +1749,6 @@ class _SupplementsTabState extends State<_SupplementsTab> {
 
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF00E5E8);
     final l10n = AppLocalizations.of(context)!;
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
@@ -1640,119 +1814,158 @@ class _SupplementsTabState extends State<_SupplementsTab> {
                 final canEditDelete =
                     !isSystem && uid != null && ownerId.toString() == uid;
 
-                return ListTile(
-                  title: Text(
-                    label,
-                    style: const TextStyle(
-                      color: Color(0xFFE6EDF3),
-
-                      letterSpacing: 0.6,
+                return CyberProductCard(
+                  child: ListTile(
+                    leading: ProductPhoto(
+                      url: catalogPhotoUrl(r['image_url']),
+                      path: r['photo_path']?.toString(),
+                      fallback: Icons.medication_outlined,
                     ),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      _ownershipBadge(ownerId),
-                      const SizedBox(height: 6),
-                      Text(
-                        MacroDisplay.macroLine(
-                          sup.protein,
-                          sup.carbs,
-                          sup.fat,
-                          sup.calories,
-                        ),
-                        style: const TextStyle(
-                          color: Color(0xFF757575),
+                    title: Text(
+                      label,
+                      style: const TextStyle(
+                        color: Color(0xFFE6EDF3),
 
-                          fontSize: 12,
-                        ),
+                        letterSpacing: 0.6,
                       ),
-                      const SizedBox(height: 4),
-                      DietIndicatorBadges(
-                        isGlutenFree: sup.isGlutenFree,
-                        glycemicIndex: sup.lowGlycemicIndex ? 55 : null,
-                        allergenLevel: sup.allergenLevel,
-                      ),
-                    ],
-                  ),
-                  isThreeLine: true,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (canEditDelete) ...[
-                        IconButton(
-                          tooltip: 'Edit',
-                          onPressed: () async {
-                            final changed = await showDialog<bool>(
-                              context: context,
-                              builder: (_) => _SupplementDialog(existing: r),
-                            );
-                            if (changed == true) {
-                              await _refresh();
-                              widget.onChanged();
-                            }
-                          },
-                          icon: const Icon(Icons.edit, color: cyan),
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 4),
+                        _ownershipBadge(ownerId),
+                        const SizedBox(height: 6),
+                        Text(
+                          MacroDisplay.macroLine(
+                            sup.protein,
+                            sup.carbs,
+                            sup.fat,
+                            sup.calories,
+                          ),
+                          style: const TextStyle(
+                            color: Color(0xFF757575),
+
+                            fontSize: 12,
+                          ),
                         ),
-                        IconButton(
-                          tooltip: 'Delete',
-                          onPressed: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            final ok = await _confirmDeleteDialog(
-                              context,
-                              title: l10n.libraryDeleteDailyEssentialTitle,
-                              body: name,
-                            );
-                            if (!ok) return;
-                            setState(() {
-                              _rows = _rows
-                                  .where(
-                                    (x) => (x['id'] ?? '').toString() != id,
-                                  )
-                                  .toList(growable: false);
-                              _future = Future.value(_rows);
-                            });
-                            try {
-                              await _client
-                                  .from('supplements')
-                                  .delete()
-                                  .eq('id', r['id']);
-                              if (mounted) _refresh();
-                            } on PostgrestException catch (e) {
-                              if (!mounted) return;
-                              if (e.code == '23503') {
-                                messenger.showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Грешка: Не може да изтриете добавка, която вече е записана в дневника ви с приеми.',
-                                    ),
-                                    backgroundColor: Colors.redAccent,
-                                    duration: Duration(seconds: 4),
-                                  ),
-                                );
-                              } else {
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text('DB Error: ${e.message}'),
-                                    backgroundColor: Colors.red,
-                                  ),
-                                );
-                              }
-                            } catch (e) {
-                              if (!mounted) return;
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text('Error: $e'),
-                                  backgroundColor: Colors.red,
-                                ),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.delete, color: Colors.red),
+                        const SizedBox(height: 4),
+                        DietIndicatorBadges(
+                          isGlutenFree: sup.isGlutenFree,
+                          glycemicIndex: sup.lowGlycemicIndex ? 55 : null,
+                          allergenLevel: sup.allergenLevel,
                         ),
                       ],
-                    ],
+                    ),
+                    isThreeLine: true,
+                    trailing: canEditDelete
+                        ? PopupMenuButton<int>(
+                            tooltip: cyberTr(context, 'Actions', 'Действия'),
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 0,
+                                child: ListTile(
+                                  leading: const Icon(Icons.edit_outlined),
+                                  title: Text(
+                                    cyberTr(context, 'Edit', 'Редактирай'),
+                                  ),
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 1,
+                                child: ListTile(
+                                  leading: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.redAccent,
+                                  ),
+                                  title: Text(
+                                    cyberTr(context, 'Delete', 'Изтрий'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onSelected: (value) async {
+                              if (value == 0) {
+                                await (() async {
+                                  final changed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (_) =>
+                                        _SupplementDialog(existing: r),
+                                  );
+                                  if (changed == true) {
+                                    await _refresh();
+                                    widget.onChanged();
+                                  }
+                                })();
+                              } else {
+                                await (() async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  final ok = await _confirmDeleteDialog(
+                                    context,
+                                    title:
+                                        l10n.libraryDeleteDailyEssentialTitle,
+                                    body: name,
+                                  );
+                                  if (!ok) return;
+                                  setState(() {
+                                    _rows = _rows
+                                        .where(
+                                          (x) =>
+                                              (x['id'] ?? '').toString() != id,
+                                        )
+                                        .toList(growable: false);
+                                    _future = Future.value(_rows);
+                                  });
+                                  try {
+                                    final deleted = await _client
+                                        .from('supplements')
+                                        .delete()
+                                        .eq('id', r['id'])
+                                        .select('id');
+                                    if (deleted.isNotEmpty) {
+                                      await removeOwnedProductPhoto(
+                                        _client,
+                                        r['photo_path'],
+                                      );
+                                    }
+                                    if (mounted) _refresh();
+                                  } on PostgrestException catch (e) {
+                                    if (!mounted) return;
+                                    if (e.code == '23503') {
+                                      messenger.showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Грешка: Не може да изтриете добавка, която вече е записана в дневника ви с приеми.',
+                                          ),
+                                          backgroundColor: Colors.redAccent,
+                                          duration: Duration(seconds: 4),
+                                        ),
+                                      );
+                                    } else {
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'DB Error: ${e.message}',
+                                          ),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text('Error: $e'),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                })();
+                              }
+                            },
+                          )
+                        : null,
                   ),
                 );
               },
@@ -1819,6 +2032,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
   int _allergenLevel = 1;
 
   bool _saving = false;
+  late final ProductPhotoDraft _photo;
 
   bool get _showBrandAndLabelFields =>
       widget.catalogProduct != null || widget.existing != null;
@@ -1837,6 +2051,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
     super.initState();
     final e = widget.existing;
     final cat = widget.catalogProduct;
+    _photo = ProductPhotoDraft(e, catalogUrl: cat?['image_url']);
 
     if (e != null) {
       _name = TextEditingController(text: (e['name'] ?? '').toString());
@@ -1909,10 +2124,12 @@ class _IngredientDialogState extends State<_IngredientDialog> {
 
   Future<void> _save() async {
     final form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
+    if (_photo.picking || _saving || form == null || !form.validate()) return;
     setState(() => _saving = true);
     try {
+      final photoFields = await _photo.prepare(_client);
       final payload = {
+        ...photoFields,
         'name': _name.text.trim(),
         'calories_per_100g': _d(_cal.text),
         'protein_per_100g': _d(_p.text),
@@ -1963,9 +2180,11 @@ class _IngredientDialogState extends State<_IngredientDialog> {
           ingredientsList: _ingredientsLabel.text,
         );
       }
+      await _photo.commit(_client, photoFields);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
+      await _photo.rollback(_client);
       if (!mounted) return;
       _showSaveError(context, e);
     } finally {
@@ -1995,6 +2214,14 @@ class _IngredientDialogState extends State<_IngredientDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ProductPhotoEditor(
+                draft: _photo,
+                barcode:
+                    (widget.existing?['barcode'] ?? widget.prefilledBarcode)
+                        ?.toString(),
+                enabled: !_saving,
+                onChanged: () => setState(() {}),
+              ),
               TextFormField(
                 controller: _name,
                 style: const TextStyle(fontFamily: 'monospace'),
@@ -2120,7 +2347,7 @@ class _IngredientDialogState extends State<_IngredientDialog> {
           child: const Text('CANCEL'),
         ),
         TextButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving || _photo.picking ? null : _save,
           child: _saving ? const Text('...') : const Text('SAVE'),
         ),
       ],
@@ -2166,6 +2393,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
   int _allergenLevel = 1;
 
   bool _saving = false;
+  late final ProductPhotoDraft _photo;
   bool _barcodeBusy = false;
 
   bool get _showBrandAndLabelFields =>
@@ -2176,6 +2404,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
     super.initState();
     final e = widget.existing;
     final cat = widget.catalogProduct;
+    _photo = ProductPhotoDraft(e, catalogUrl: cat?['image_url']);
     _name = TextEditingController(text: (e?['name'] ?? '').toString());
     if (e == null &&
         cat != null &&
@@ -2255,6 +2484,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
       if (hit != null) {
         final name = hit.name.trim();
         if (name.isNotEmpty) _name.text = name;
+        _photo.chooseCatalog(hit.imageUrl);
         _brand.text = (hit.brand ?? '').trim();
         _ingredientsLabel.text = hit.ingredientsSearchText.trim();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2274,12 +2504,14 @@ class _SupplementDialogState extends State<_SupplementDialog> {
 
   Future<void> _save() async {
     final form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
+    if (_photo.picking || _saving || form == null || !form.validate()) return;
     setState(() => _saving = true);
     try {
+      final photoFields = await _photo.prepare(_client);
       final id = widget.existing?['id'];
       if (id != null && id.toString().isNotEmpty) {
         final payload = {
+          ...photoFields,
           'name': _name.text.trim(),
           if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
           'is_gluten_free': _glutenFree,
@@ -2297,6 +2529,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
       } else {
         final uid = _client.auth.currentUser?.id;
         final base = {
+          ...photoFields,
           'name': _name.text.trim(),
           'daily_dosage': _d(_dosage.text),
           'unit_type': _unit,
@@ -2315,9 +2548,11 @@ class _SupplementDialogState extends State<_SupplementDialog> {
           ingredientsList: _ingredientsLabel.text,
         );
       }
+      await _photo.commit(_client, photoFields);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
+      await _photo.rollback(_client);
       if (!mounted) return;
       _showSaveError(context, e);
     } finally {
@@ -2349,6 +2584,12 @@ class _SupplementDialogState extends State<_SupplementDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ProductPhotoEditor(
+                draft: _photo,
+                barcode: _barcode,
+                enabled: !_saving,
+                onChanged: () => setState(() {}),
+              ),
               TextFormField(
                 controller: _name,
                 style: const TextStyle(fontFamily: 'monospace'),
@@ -2479,7 +2720,7 @@ class _SupplementDialogState extends State<_SupplementDialog> {
           child: const Text('CANCEL'),
         ),
         TextButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving || _photo.picking ? null : _save,
           child: _saving ? const Text('...') : const Text('SAVE'),
         ),
       ],
@@ -2510,6 +2751,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
   late final TextEditingController _ingredientsLabel;
   String? _barcode;
   bool _saving = false;
+  late final ProductPhotoDraft _photo;
   bool _barcodeBusy = false;
 
   bool get _showBrandAndLabelFields =>
@@ -2520,6 +2762,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
     super.initState();
     final e = widget.existing;
     final cat = widget.catalogProduct;
+    _photo = ProductPhotoDraft(e, catalogUrl: cat?['image_url']);
     _name = TextEditingController(text: (e?['name'] ?? '').toString());
     if (e == null &&
         cat != null &&
@@ -2571,6 +2814,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
       if (hit != null) {
         final name = hit.name.trim();
         if (name.isNotEmpty) _name.text = name;
+        _photo.chooseCatalog(hit.imageUrl);
         _brand.text = (hit.brand ?? '').trim();
         _ingredientsLabel.text = hit.ingredientsSearchText.trim();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2590,12 +2834,14 @@ class _MedicationDialogState extends State<_MedicationDialog> {
 
   Future<void> _save() async {
     final form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
+    if (_photo.picking || _saving || form == null || !form.validate()) return;
     setState(() => _saving = true);
     try {
+      final photoFields = await _photo.prepare(_client);
       final id = widget.existing?['id'];
       if (id != null && id.toString().isNotEmpty) {
         final payload = {
+          ...photoFields,
           'name': _name.text.trim(),
           if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
         };
@@ -2610,6 +2856,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
       } else {
         final uid = _client.auth.currentUser?.id;
         final base = {
+          ...photoFields,
           'name': _name.text.trim(),
           if ((_barcode ?? '').trim().isNotEmpty) 'barcode': _barcode,
           'user_id': uid,
@@ -2622,9 +2869,11 @@ class _MedicationDialogState extends State<_MedicationDialog> {
           ingredientsList: _ingredientsLabel.text,
         );
       }
+      await _photo.commit(_client, photoFields);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
+      await _photo.rollback(_client);
       if (!mounted) return;
       _showSaveError(context, e);
     } finally {
@@ -2638,6 +2887,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
     const gold = AppColors.cyberGold;
     final title = widget.existing == null ? 'ADD MED' : 'EDIT MED';
     return AlertDialog(
+      scrollable: true,
       backgroundColor: bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       title: Text(
@@ -2652,6 +2902,12 @@ class _MedicationDialogState extends State<_MedicationDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ProductPhotoEditor(
+              draft: _photo,
+              barcode: _barcode,
+              enabled: !_saving,
+              onChanged: () => setState(() {}),
+            ),
             TextFormField(
               controller: _name,
               style: const TextStyle(fontFamily: 'monospace'),
@@ -2708,7 +2964,7 @@ class _MedicationDialogState extends State<_MedicationDialog> {
           child: const Text('CANCEL'),
         ),
         TextButton(
-          onPressed: _saving ? null : _save,
+          onPressed: _saving || _photo.picking ? null : _save,
           child: _saving ? const Text('...') : const Text('SAVE'),
         ),
       ],
@@ -2733,6 +2989,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
 
   bool _loadingIngredients = true;
   bool _saving = false;
+  late final ProductPhotoDraft _photo;
   bool _nameMissing = false;
   List<Map<String, dynamic>> _ingredients = const [];
   Map<String, dynamic>? _selectedIngredient;
@@ -2749,6 +3006,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   @override
   void initState() {
     super.initState();
+    _photo = ProductPhotoDraft(widget.existingRecipe);
     _grams.addListener(_onGramsChanged);
     _name.text = (widget.existingRecipe?['name'] ?? '').toString();
     _loadIngredients();
@@ -2827,13 +3085,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   }
 
   Widget _macroPreviewBar({required String title, required String macroLine}) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFF314453)),
-      ),
+    return CyberProductCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3020,6 +3272,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
   }
 
   Future<void> _saveRecipe() async {
+    if (_saving || _photo.picking || !_existingLoaded) return;
     final recipeName = _name.text.trim();
     if (recipeName.isEmpty) {
       if (!mounted) return;
@@ -3044,7 +3297,9 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
     }
 
     setState(() => _saving = true);
+    bool photoLinked = false;
     try {
+      final photoFields = await _photo.prepare(_client);
       final existing = widget.existingRecipe;
       final existingId = existing?['id'];
       final ingredients = [
@@ -3060,9 +3315,10 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
         final uid = _client.auth.currentUser?.id;
         final recipeResponse = await _client
             .from('recipes')
-            .insert({'name': recipeName, 'user_id': uid})
+            .insert({'name': recipeName, 'user_id': uid, ...photoFields})
             .select('id')
             .single();
+        photoLinked = true;
         final realRecipeId = recipeResponse['id'];
 
         try {
@@ -3073,16 +3329,26 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
         } catch (_) {
           // Do not leave an empty recipe behind; trying again adds a new one.
           try {
-            await _client.from('recipes').delete().eq('id', realRecipeId);
+            final deleted = await _client
+                .from('recipes')
+                .delete()
+                .eq('id', realRecipeId)
+                .select('id');
+            if (deleted.isNotEmpty) {
+              photoLinked = false;
+            }
           } catch (_) {}
           rethrow;
         }
+        await _photo.commit(_client, photoFields);
       } else {
         // EDIT RECIPE (strict sequence)
         await _client
             .from('recipes')
-            .update({'name': recipeName})
+            .update({'name': recipeName, ...photoFields})
             .eq('id', existingId);
+        photoLinked = true;
+        await _photo.commit(_client, photoFields);
 
         await replaceRecipeIngredients(
           SupabaseRecipeIngredients(_client, existingId as Object),
@@ -3093,6 +3359,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
+      if (!photoLinked) await _photo.rollback(_client);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -3139,6 +3406,41 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          await showModalBottomSheet<void>(
+                            context: context,
+                            builder: (ctx) => SafeArea(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: StatefulBuilder(
+                                  builder: (ctx, refresh) => ProductPhotoEditor(
+                                    draft: _photo,
+                                    enabled: true,
+                                    onChanged: () {
+                                      refresh(() {});
+                                      if (mounted) setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                          if (mounted) setState(() {});
+                        },
+                  icon: ProductPhoto(
+                    url: _photo.remote,
+                    path: _photo.path,
+                    bytes: _photo.bytes,
+                    size: 32,
+                    fallback: Icons.photo_camera_outlined,
+                  ),
+                  label: Text(
+                    cyberTr(context, "Recipe photo", "Снимка на рецептата"),
+                  ),
+                ),
                 TextField(
                   controller: _name,
                   onChanged: (_) {
@@ -3391,7 +3693,7 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _saving || !_existingLoaded
+                    onPressed: _saving || _photo.picking || !_existingLoaded
                         ? null
                         : _saveRecipe,
                     style: ElevatedButton.styleFrom(
@@ -3421,3 +3723,100 @@ class _RecipeBuilderSheetState extends State<_RecipeBuilderSheet> {
 
 // Pending ingredients are kept as Map<String, dynamic> with:
 // { ingredient_id, amount_grams, ingredient_name, protein_per_100g, ... } (NO recipe_id stored locally).
+
+class _CatalogSearchDelegate extends SearchDelegate<(int, String)?> {
+  _CatalogSearchDelegate(BuildContext context)
+    : super(
+        searchFieldLabel: cyberTr(
+          context,
+          'Search entire library',
+          'Търси в цялата библиотека',
+        ),
+      );
+  @override
+  List<Widget> buildActions(BuildContext context) => [
+    IconButton(icon: const Icon(Icons.clear), onPressed: () => query = ''),
+  ];
+  @override
+  Widget buildLeading(BuildContext context) => IconButton(
+    icon: const Icon(Icons.arrow_back),
+    onPressed: () => close(context, null),
+  );
+  @override
+  Widget buildResults(BuildContext context) {
+    final needle = query.trim();
+    if (needle.isEmpty) {
+      return Center(
+        child: Text(
+          cyberTr(context, 'Enter a product name', 'Въведи име на продукт'),
+        ),
+      );
+    }
+    return FutureBuilder<List<(int, String)>>(
+      key: ValueKey(needle),
+      future: _fetch(needle),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Center(
+            child: Text(
+              cyberTr(
+                context,
+                'Search unavailable. Try again.',
+                'Търсенето е недостъпно. Опитай пак.',
+              ),
+            ),
+          );
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final hits = snap.data!;
+        final l = AppLocalizations.of(context)!;
+        final labels = [
+          l.libraryTabIngredients,
+          l.libraryTabRecipes,
+          l.navSupps,
+          l.navMeds,
+        ];
+        if (hits.isEmpty) {
+          return Center(
+            child: Text(cyberTr(context, 'No matches', 'Няма резултати')),
+          );
+        }
+        return ListView(
+          children: [
+            for (final hit in hits)
+              CyberProductCard(
+                child: ListTile(
+                  title: Text(hit.$2),
+                  subtitle: Text(labels[hit.$1]),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => close(context, hit),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget buildSuggestions(BuildContext context) => buildResults(context);
+  Future<List<(int, String)>> _fetch(String needle) async {
+    final client = Supabase.instance.client;
+    final tables = ['ingredients', 'recipes', 'supplements', 'medications'];
+    final groups = await Future.wait([
+      for (final table in tables)
+        client
+            .from(table)
+            .select('name')
+            .ilike('name', '%$needle%')
+            .order('name')
+            .limit(20),
+    ]);
+    return [
+      for (var i = 0; i < groups.length; i++)
+        for (final row in groups[i]) (i, row['name'].toString()),
+    ];
+  }
+}

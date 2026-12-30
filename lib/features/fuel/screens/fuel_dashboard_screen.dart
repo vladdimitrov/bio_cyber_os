@@ -1,9 +1,12 @@
+import '../../../core/services/food_illustration.dart';
+import '../../../core/services/open_food_facts_service.dart';
+import '../../../core/services/product_photo.dart';
+import '../../../core/widgets/product_photo.dart';
+import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:bio_cyber_os/l10n/app_localizations.dart';
@@ -613,7 +616,38 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     }
   }
 
-  Future<void> _planMealFlow(String mealType) async {
+  Future<void> _quickPhoto() async {
+    final meal = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              cyberTr(ctx, 'Choose meal', 'Избери хранене'),
+              style: Theme.of(ctx).textTheme.titleLarge,
+            ),
+            for (final meal in [
+              'BREAKFAST',
+              'LUNCH',
+              'DINNER',
+              'EXTRA:SNACK',
+              ..._extraMealsForSelectedDate().where((m) => m != 'EXTRA:SNACK'),
+            ])
+              ListTile(
+                leading: const Icon(Icons.restaurant_outlined),
+                title: Text(localizedMealSectionTitle(context.l10n, meal)),
+                onTap: () => Navigator.pop(ctx, meal),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (meal != null && mounted) await _planMealFlow(meal, scanPhoto: true);
+  }
+
+  Future<void> _planMealFlow(String mealType, {bool scanPhoto = false}) async {
     // Keep this flow silent/non-intrusive: default to current time.
     final now = TimeOfDay.now();
     final day = _startOfSelectedDayLocal();
@@ -637,6 +671,7 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
           mealType: mealType,
           consumedAtIsoUtc: _isoUtc(consumedLocal),
           planOnly: true,
+          autoScanPhoto: scanPhoto,
         ),
       ),
     );
@@ -852,12 +887,14 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
     final lineMac = _lineMacrosForDisplay(record);
     final estimated =
         record.recipeId.isEmpty && (record.ingredient?.isEstimated ?? false);
-    final macroLine = (estimated ? '≈ ' : '') + l10n.fuelMacrosLine(
-      lineMac.p.toStringAsFixed(1),
-      lineMac.c.toStringAsFixed(1),
-      lineMac.f.toStringAsFixed(1),
-      lineMac.cal.round().toString(),
-    );
+    final macroLine =
+        (estimated ? '≈ ' : '') +
+        l10n.fuelMacrosLine(
+          lineMac.p.toStringAsFixed(1),
+          lineMac.c.toStringAsFixed(1),
+          lineMac.f.toStringAsFixed(1),
+          lineMac.cal.round().toString(),
+        );
 
     return Container(
       key: rowKey,
@@ -1101,6 +1138,11 @@ class _FuelDashboardScreenState extends State<FuelDashboardScreen>
       appBar: AppBar(
         title: Text(l10n.screenFuelLog),
         actions: [
+          IconButton(
+            onPressed: _loading ? null : _quickPhoto,
+            icon: const Icon(Icons.photo_camera_outlined),
+            tooltip: l10n.mealPhotoTitle,
+          ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 180),
             switchInCurve: Curves.easeOut,
@@ -1519,7 +1561,6 @@ class _MealLogSectionState extends State<_MealLogSection> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF070B12);
     final l10n = context.l10n;
 
     final entries = widget.entries;
@@ -1554,15 +1595,7 @@ class _MealLogSectionState extends State<_MealLogSection> {
         onTap: onPlanMeal,
         splashColor: const Color(0xFF243340),
         highlightColor: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: bg,
-            border: Border.all(color: const Color(0xFF314453), width: 1),
-            boxShadow: const [
-              BoxShadow(color: Color(0xFF243340), blurRadius: 8),
-            ],
-          ),
+        child: CyberTimeline(
           child: DefaultTextStyle(
             style: const TextStyle(
               color: Color(0xFFE6EDF3),
@@ -1590,6 +1623,11 @@ class _MealLogSectionState extends State<_MealLogSection> {
                       ),
                     ),
                     IconButton(
+                      onPressed: onPlanMeal,
+                      icon: const Icon(Icons.add_circle_outline),
+                      tooltip: cyberTr(context, "Add", "Добави"),
+                    ),
+                    IconButton(
                       onPressed: () => setState(() => _detailed = !_detailed),
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(
@@ -1605,7 +1643,7 @@ class _MealLogSectionState extends State<_MealLogSection> {
                       ),
                       iconSize: 22,
                       icon: Icon(
-                        _detailed ? Icons.visibility_off : Icons.visibility,
+                        _detailed ? Icons.expand_less : Icons.expand_more,
                         size: 22,
                         color: _detailed
                             ? AppColors.cyberGold.withValues(alpha: 0.75)
@@ -2053,6 +2091,7 @@ class _FoodLogSheet extends StatefulWidget {
   final String mealType;
   final String consumedAtIsoUtc;
   final bool planOnly;
+  final bool autoScanPhoto;
   final _DailyRecord? editingRecord;
 
   const _FoodLogSheet({
@@ -2060,6 +2099,7 @@ class _FoodLogSheet extends StatefulWidget {
     required this.mealType,
     required this.consumedAtIsoUtc,
     this.planOnly = false,
+    this.autoScanPhoto = false,
     this.editingRecord,
   });
 
@@ -2115,6 +2155,11 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
       _loading = false;
     } else {
       _loadAll();
+      if (widget.autoScanPhoto) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openMealPhotoFlow();
+        });
+      }
     }
   }
 
@@ -2297,47 +2342,16 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
   }
 
   Future<_OffProduct?> _fetchOpenFoodFacts(String barcode) async {
-    final uri = Uri.parse(
-      'https://world.openfoodfacts.org/api/v2/product/${Uri.encodeComponent(barcode)}.json',
-    );
-    final res = await http.get(uri).timeout(const Duration(seconds: 12));
-    if (res.statusCode != 200) return null;
-    final json = jsonDecode(res.body);
-    if (json is! Map<String, dynamic>) return null;
-    final status = json['status'];
-    if (status is num && status.toInt() != 1) return null;
-    if (status is String && status.trim() != '1') return null;
-    final product = json['product'];
-    if (product is! Map<String, dynamic>) return null;
-
-    String s(dynamic v) => (v ?? '').toString().trim();
-    double d(dynamic v) {
-      if (v == null) return 0.0;
-      if (v is num) return v.toDouble();
-      return double.tryParse(v.toString()) ?? 0.0;
-    }
-
-    final name = s(product['product_name']).isNotEmpty
-        ? s(product['product_name'])
-        : s(product['generic_name']);
-    if (name.trim().isEmpty) return null;
-    final nutr = product['nutriments'];
-    final nutriments = (nutr is Map<String, dynamic>)
-        ? nutr
-        : const <String, dynamic>{};
-
-    final kcal = d(nutriments['energy-kcal_100g']);
-    final p = d(nutriments['proteins_100g']);
-    final c = d(nutriments['carbohydrates_100g']);
-    final f = d(nutriments['fat_100g']);
-
+    final data = await OpenFoodFactsService.fetchByBarcode(barcode);
+    if (data == null) return null;
     return _OffProduct(
       barcode: barcode,
-      name: name.trim(),
-      caloriesPer100g: kcal,
-      proteinPer100g: p,
-      carbsPer100g: c,
-      fatPer100g: f,
+      name: data['name'].toString(),
+      imageUrl: catalogPhotoUrl(data['image_url']),
+      caloriesPer100g: MacroDisplay.asDouble(data['calories']),
+      proteinPer100g: MacroDisplay.asDouble(data['proteins']),
+      carbsPer100g: MacroDisplay.asDouble(data['carbs']),
+      fatPer100g: MacroDisplay.asDouble(data['fats']),
     );
   }
 
@@ -2465,7 +2479,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           .limit(500);
       final recipesData = await _client
           .from('recipes')
-          .select('id,name')
+          .select()
           .order('name')
           .limit(500);
       if (!mounted || rid != _requestId) return;
@@ -2501,6 +2515,13 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
             id: (r['id'] ?? '').toString(),
             name: (r['name'] ?? '').toString(),
             type: _FoodType.ingredient,
+            photoUrl: catalogPhotoUrl(r['image_url']),
+            photoPath: r['photo_path']?.toString(),
+            illustrationIndex: foodIllustrationIndex(
+              name: r['name'],
+              barcode: r['barcode'],
+              brand: r['brand'],
+            ),
             proteinPer100g: asDouble(r['protein_per_100g']),
             carbsPer100g: asDouble(r['carbs_per_100g']),
             fatPer100g: asDouble(r['fat_per_100g']),
@@ -2516,6 +2537,8 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
             id: (r['id'] ?? '').toString(),
             name: (r['name'] ?? '').toString(),
             type: _FoodType.recipe,
+            photoUrl: catalogPhotoUrl(r['image_url']),
+            photoPath: r['photo_path']?.toString(),
           ),
         ),
       ];
@@ -3022,11 +3045,13 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                     itemBuilder: (context, index) {
                       final item = _results[index];
                       return ListTile(
-                        leading: Icon(
-                          item.type == _FoodType.ingredient
+                        leading: ProductPhoto(
+                          url: item.photoUrl,
+                          path: item.photoPath,
+                          foodIllustrationIndex: item.illustrationIndex,
+                          fallback: item.type == _FoodType.ingredient
                               ? Icons.egg
                               : Icons.outdoor_grill,
-                          color: cyan,
                         ),
                         title: RichText(
                           text: TextSpan(
@@ -3049,6 +3074,17 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                                 fontSize: 12,
                               ),
                             ),
+                            if (item.illustrationIndex != null &&
+                                item.photoUrl == null &&
+                                (item.photoPath ?? '').isEmpty)
+                              Text(
+                                cyberTr(
+                                  context,
+                                  'AI illustration',
+                                  'AI илюстрация',
+                                ),
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
                             if (item.showsDietBadges) ...[
                               const SizedBox(height: 4),
                               DietIndicatorBadges(
@@ -3094,12 +3130,11 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           })?
         >(
           context: context,
-          builder: (context) =>
-              _FuelGramsDialog(
-                foodLabel: label,
-                initialTab: initialTab,
-                day: _sheetDay,
-              ),
+          builder: (context) => _FuelGramsDialog(
+            foodLabel: label,
+            initialTab: initialTab,
+            day: _sheetDay,
+          ),
         );
     if (res == null) return null;
     final raw = res.grams.trim();
@@ -3334,6 +3369,8 @@ class _FoodPick {
   final int? glycemicIndex;
   final int allergenLevel;
   final bool isEstimated;
+  final String? photoUrl, photoPath;
+  final int? illustrationIndex;
 
   const _FoodPick({
     required this.id,
@@ -3347,6 +3384,9 @@ class _FoodPick {
     this.glycemicIndex,
     this.allergenLevel = 1,
     this.isEstimated = false,
+    this.photoUrl,
+    this.photoPath,
+    this.illustrationIndex,
   });
 
   bool get showsDietBadges => type == _FoodType.ingredient;
@@ -3389,6 +3429,13 @@ _FoodPick _foodPickFromIngredientRow(Map<String, dynamic> r) {
     id: (r['id'] ?? '').toString(),
     name: (r['name'] ?? '').toString(),
     type: _FoodType.ingredient,
+    photoUrl: catalogPhotoUrl(r['image_url']),
+    photoPath: r['photo_path']?.toString(),
+    illustrationIndex: foodIllustrationIndex(
+      name: r['name'],
+      barcode: r['barcode'],
+      brand: r['brand'],
+    ),
     proteinPer100g: asDouble(r['protein_per_100g']),
     carbsPer100g: asDouble(r['carbs_per_100g']),
     fatPer100g: asDouble(r['fat_per_100g']),
@@ -3417,6 +3464,7 @@ class _Totals {
 class _OffProduct {
   final String barcode;
   final String name;
+  final String? imageUrl;
   final double caloriesPer100g;
   final double proteinPer100g;
   final double carbsPer100g;
@@ -3425,6 +3473,7 @@ class _OffProduct {
   const _OffProduct({
     required this.barcode,
     required this.name,
+    this.imageUrl,
     required this.caloriesPer100g,
     required this.proteinPer100g,
     required this.carbsPer100g,
@@ -3548,6 +3597,8 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
         'glycemic_index': null,
         'allergen_level': 1,
         'user_id': uid,
+        if (widget.product.imageUrl != null)
+          'image_url': widget.product.imageUrl,
       };
 
       Future<dynamic> insert(Map<String, dynamic> row) => _client
@@ -3646,6 +3697,14 @@ class _OffAddIngredientDialogState extends State<_OffAddIngredientDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.product.imageUrl != null)
+                Center(
+                  child: ProductPhoto(
+                    url: widget.product.imageUrl,
+                    size: 110,
+                    showSource: true,
+                  ),
+                ),
               Text(
                 'Barcode: ${widget.product.barcode}',
                 style: const TextStyle(color: Color(0xFF8A9BAD), fontSize: 11),

@@ -1,3 +1,4 @@
+import '../../../core/widgets/cyber_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -40,6 +41,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  int _section = -1;
   bool _profileListenersAttached = false;
   bool _targetsListenersAttached = false;
   String? _lastSavedHeightCmRaw;
@@ -560,14 +562,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final form = _formKey.currentState;
     if (form == null || !form.validate()) return;
 
-    _profileRemoteDebounce?.cancel();
-    _targetsRemoteDebounce?.cancel();
-
-    await _saveProfileLocal();
-    final okProfile = await _persistProfileRemote(debug: true);
-    final okTargets = await _persistTargetsRemote(showSnack: false);
-    final uid = _client.auth.currentUser?.id;
-    if (uid != null) await _loadTargetsForUser(uid);
+    final section = _section;
+    setState(() => _saving = true);
+    bool okProfile = true, okTargets = true;
+    try {
+      if (section == 0) {
+        _profileRemoteDebounce?.cancel();
+        await _saveProfileLocal();
+        okProfile = await _persistProfileRemote(debug: true);
+      } else {
+        _targetsRemoteDebounce?.cancel();
+        okTargets = await _persistTargetsRemote(showSnack: false);
+        final uid = _client.auth.currentUser?.id;
+        if (okTargets && uid != null) await _loadTargetsForUser(uid);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
 
     if (!mounted) return;
     if (!okProfile || !okTargets) {
@@ -594,674 +605,596 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFF070B12);
-    const cyan = Color(0xFF00E5E8);
+    final cyan = Theme.of(context).colorScheme.primary;
     final l10n = AppLocalizations.of(context)!;
     final bmi = _bmiDisplay(l10n);
-    const saveBarHeight = 86.0;
-    final disclaimerStyle = TextStyle(
-      color: Color(0xFFE6EDF3).withValues(alpha: 0.72),
-
-      fontSize: 11,
-      height: 1.35,
-    );
-
-    return Scaffold(
-      backgroundColor: bg,
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        title: Text(l10n.screenConfig),
-        actions: [
-          IconButton(
-            tooltip: l10n.logOut,
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              try {
-                await AuthCredentialsVault.clearUnlessEnabled();
-              } catch (e) {
-                debugPrint('Clearing stored credentials failed: $e');
-              }
-              await _client.auth.signOut();
-              if (!context.mounted) return;
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const SplashRoute()),
-                (_) => false,
-              );
-            },
-          ),
-          IconButton(
-            onPressed: _loading ? null : _bootstrapScreen,
-            tooltip: l10n.refresh,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      bottomNavigationBar: _loading
-          ? null
-          : SafeArea(
-              top: false,
-              child: Container(
-                height: saveBarHeight,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                decoration: const BoxDecoration(
-                  color: bg,
-                  border: Border(
-                    top: BorderSide(color: Color(0xFF314453), width: 1),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x5500F3FF),
-                      blurRadius: 22,
-                      spreadRadius: 1,
-                      offset: Offset(0, -2),
-                    ),
-                  ],
+    final disclaimerStyle = Theme.of(context).textTheme.bodySmall;
+    String t(String en, String bg) => cyberTr(context, en, bg);
+    final titles = [
+      l10n.settingsUserProfileSection,
+      l10n.settingsUserTargetsSection,
+      t('Appearance', 'Външен вид'),
+      t('Notifications', 'Известия'),
+      t('Security', 'Сигурност'),
+      t('Language & units', 'Език и мерни единици'),
+      t('Privacy & account', 'Поверителност и профил'),
+    ];
+    const icons = [
+      Icons.person_outline,
+      Icons.track_changes,
+      Icons.palette_outlined,
+      Icons.notifications_outlined,
+      Icons.shield_outlined,
+      Icons.language,
+      Icons.manage_accounts_outlined,
+    ];
+    return PopScope(
+      canPop: _section == -1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _section != -1 && !_saving) {
+          setState(() => _section = -1);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_section == -1 ? l10n.screenConfig : titles[_section]),
+          leading: _section == -1
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() => _section = -1),
                 ),
-                child: SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _saving ? null : _saveAllFromButton,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: cyan,
-                      foregroundColor: Colors.black,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.zero,
-                      ),
-                      textStyle: const TextStyle(
-                        letterSpacing: 1.2,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    child: _saving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.black,
-                            ),
-                          )
-                        : Text(l10n.saveConfig),
-                  ),
-                ),
-              ),
+          actions: [
+            IconButton(
+              tooltip: l10n.logOut,
+              icon: const Icon(Icons.logout),
+              onPressed: () async {
+                try {
+                  await AuthCredentialsVault.clearUnlessEnabled();
+                } catch (e) {
+                  debugPrint('Clearing stored credentials failed: $e');
+                }
+                await _client.auth.signOut();
+                if (!context.mounted) return;
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const SplashRoute()),
+                  (_) => false,
+                );
+              },
             ),
-      body: _loading
-          ? const SafeArea(child: Center(child: CircularProgressIndicator()))
-          : SafeArea(
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          16,
-                          16,
-                          16,
-                          16 + saveBarHeight,
+            IconButton(
+              onPressed: _loading || _saving ? null : _bootstrapScreen,
+              tooltip: l10n.refresh,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        bottomNavigationBar: !_loading && (_section == 0 || _section == 1)
+            ? SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: CyberButton(
+                    label: l10n.saveConfig,
+                    icon: Icons.check,
+                    busy: _saving,
+                    onPressed: _saveAllFromButton,
+                  ),
+                ),
+              )
+            : null,
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : SafeArea(
+                child: Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (_section == -1) ...[
+                        for (int i = 0; i < titles.length; i++)
+                          CyberProductCard(
+                            child: ListTile(
+                              leading: Icon(icons[i], color: cyan),
+                              title: Text(titles[i]),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => setState(() => _section = i),
+                            ),
+                          ),
+                      ],
+                      if (_section == 0) ...[
+                        TextFormField(
+                          controller: _heightCmController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: _decoration(
+                            _measurementSystem == MeasurementSystem.imperial
+                                ? 'Height (in), optional'
+                                : 'Height (cm), optional',
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(l10n.disclaimer, style: disclaimerStyle),
-                            const SizedBox(height: 14),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                    color: Color(0xFF314453),
-                                    width: 1,
-                                  ),
-                                  shape: const RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.zero,
-                                  ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _weightKgController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: _decoration(
+                            _measurementSystem == MeasurementSystem.imperial
+                                ? l10n.settingsWeightLbsOptional
+                                : l10n.settingsWeightKgOptional,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _ageController,
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: _decoration(l10n.settingsAgeOptional),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: const Color(0x44FFFFFF)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.settingsBmiHeading,
+                                style: const TextStyle(
+                                  color: Color(0xFF757575),
+
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                onPressed: () async {
-                                  if (defaultTargetPlatform !=
-                                      TargetPlatform.android) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Fix Permissions is Android-only.',
-                                        ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                bmi.value,
+                                style: const TextStyle(
+                                  color: Color(0xFFE6EDF3),
+
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                bmi.category,
+                                style: const TextStyle(
+                                  color: Color(0xFF9E9E9E),
+
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (_section == 1) ...[
+                        TextFormField(
+                          controller: _proteinController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: _decoration(l10n.settingsProteinG),
+                          validator: (v) =>
+                              double.tryParse((v ?? '').trim()) == null
+                              ? l10n.number
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _carbsController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: _decoration(l10n.settingsCarbsG),
+                          validator: (v) =>
+                              double.tryParse((v ?? '').trim()) == null
+                              ? l10n.number
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _fatsController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: _decoration(l10n.settingsFatsG),
+                          validator: (v) =>
+                              double.tryParse((v ?? '').trim()) == null
+                              ? l10n.number
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _caloriesController,
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: _decoration(l10n.settingsCalories),
+                          validator: (v) =>
+                              int.tryParse((v ?? '').trim()) == null
+                              ? l10n.number
+                              : null,
+                        ),
+                      ],
+                      if (_section == 2) ...[const CyberPalettePicker()],
+                      if (_section == 3) ...[
+                        Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: const Color(0xFF314453),
+                              width: 1,
+                            ),
+                          ),
+                          child: SwitchListTile(
+                            value: _notificationsEnabled,
+                            onChanged: (v) async {
+                              if (mounted) {
+                                setState(() => _notificationsEnabled = v);
+                              }
+                              if (v) {
+                                final ok =
+                                    await NotificationService.requestPermissionIfNeeded(
+                                      context,
+                                    );
+                                if (!context.mounted) return;
+                                if (!ok) {
+                                  await NotificationSettings.setEnabled(false);
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        l10n.settingsNotificationsDenied,
                                       ),
-                                    );
-                                    return;
-                                  }
-                                  await Permission.scheduleExactAlarm.request();
-                                  await Permission.ignoreBatteryOptimizations
-                                      .request();
-                                  await Permission.systemAlertWindow.request();
-                                },
-                                child: const Text(
-                                  '🛠️ Fix Permissions',
-                                  style: TextStyle(
-                                    color: Color(0xFFE6EDF3),
-
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.6,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            if (kDebugMode)
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(
-                                      color: Colors.red,
-                                      width: 2,
                                     ),
-                                    shape: const RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.zero,
-                                    ),
-                                  ),
-                                  onPressed: () async {
-                                    debugPrint(
-                                      'DEBUG: Settings -> DEBUG SHOW NOW pressed',
-                                    );
-                                    await NotificationService.showDebugNow(
-                                      key: 'debug_show_now',
-                                      title: 'DEBUG SHOW NOW',
-                                      body:
-                                          'If you see/hear this, show() works.',
-                                    );
-                                  },
-                                  child: const Text(
-                                    '🔔 DEBUG SHOW NOW',
-                                    style: TextStyle(
-                                      color: Colors.red,
-
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(height: 14),
-                            const SizedBox(height: 14),
-                            Text(
-                              l10n.languageSectionTitle,
+                                  );
+                                  return;
+                                }
+                                await NotificationSettings.setEnabled(true);
+                              } else {
+                                await NotificationSettings.setEnabled(false);
+                              }
+                            },
+                            title: Text(
+                              l10n.settingsNotificationsTitle,
                               style: const TextStyle(
-                                color: Color(0xFF8A9BAD),
+                                color: Color(0xFFE6EDF3),
 
-                                fontSize: 11,
-                                letterSpacing: 1.0,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            DropdownButtonFormField<AppLanguagePreference>(
-                              isExpanded: true,
-                              key: ValueKey(_selectedLanguage),
-                              initialValue: _selectedLanguage,
-                              decoration: _decoration(l10n.languageLabel),
-                              items: [
-                                DropdownMenuItem(
-                                  value: AppLanguagePreference.system,
-                                  child: Text(l10n.languageSystem),
-                                ),
-                                DropdownMenuItem(
-                                  value: AppLanguagePreference.english,
-                                  child: Text(l10n.languageEnglish),
-                                ),
-                                DropdownMenuItem(
-                                  value: AppLanguagePreference.bulgarian,
-                                  child: Text(l10n.languageBulgarian),
-                                ),
-                              ],
-                              onChanged: (v) async {
-                                if (v == null) return;
-                                setState(() => _selectedLanguage = v);
-                                await LocaleSettings.choose(v);
-                                if (!mounted) return;
-                                setState(() {});
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              l10n.settingsMeasurementSection,
+                            subtitle: Text(
+                              l10n.settingsNotificationsSubtitle,
                               style: const TextStyle(
-                                color: Color(0xFF8A9BAD),
+                                color: Color(0xFF757575),
 
-                                fontSize: 11,
-                                letterSpacing: 1.0,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            DropdownButtonFormField<MeasurementSystem>(
-                              isExpanded: true,
-                              initialValue: _measurementSystem,
-                              decoration: _decoration(
-                                l10n.settingsMeasurementSystem,
-                              ),
-                              items: [
-                                DropdownMenuItem(
-                                  value: MeasurementSystem.metric,
-                                  child: Text(l10n.settingsMetric),
-                                ),
-                                DropdownMenuItem(
-                                  value: MeasurementSystem.imperial,
-                                  child: Text(l10n.settingsImperial),
-                                ),
-                              ],
-                              onChanged: (v) async {
-                                final next = v ?? MeasurementSystem.metric;
-                                await MeasurementSettings.setSystem(next);
-                                if (!mounted) return;
-                                setState(() => _measurementSystem = next);
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: const Color(0xFF314453),
+                            activeThumbColor: cyan,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (kDebugMode)
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: Color(0xFF314453),
                                   width: 1,
                                 ),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.zero,
+                                ),
                               ),
-                              child: SwitchListTile(
-                                value: _notificationsEnabled,
-                                onChanged: (v) async {
-                                  if (mounted) {
-                                    setState(() => _notificationsEnabled = v);
-                                  }
-                                  if (v) {
-                                    final ok =
-                                        await NotificationService.requestPermissionIfNeeded(
+                              onPressed: () async {
+                                final ok =
+                                    await NotificationService.requestPermissionIfNeeded(
+                                      context,
+                                    );
+                                if (!context.mounted) return;
+                                if (!ok) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        l10n.settingsNotificationsDenied,
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                debugPrint(
+                                  '🛠️ DEBUG: Testing schedule for 5 seconds from now...',
+                                );
+                                final when = DateTime.now().add(
+                                  const Duration(seconds: 5),
+                                );
+                                await NotificationService.scheduleByKey(
+                                  key: 'test_notification_5s',
+                                  title: VitalityNotificationCopy.buildTitle(
+                                    VitalityCalendarCategory.fuel,
+                                  ),
+                                  body: '🍏 Vitality Test: Avocado - 1.0 piece',
+                                  whenLocal: when,
+                                  payload: {
+                                    'type': 'test',
+                                    'ts': DateTime.now().toIso8601String(),
+                                  },
+                                  alarmItemName: 'Avocado',
+                                  alarmAmount: '1.0',
+                                  alarmUnit: 'piece',
+                                );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Test notification scheduled (+5s)',
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: const Text(
+                                'TEST NOTIFICATION (+5s)',
+                                style: TextStyle(
+                                  color: Color(0xFFE6EDF3),
+
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(
+                                color: Color(0xFF314453),
+                                width: 1,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.zero,
+                              ),
+                            ),
+                            onPressed: () async {
+                              if (defaultTargetPlatform !=
+                                  TargetPlatform.android) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Fix Permissions is Android-only.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              await Permission.scheduleExactAlarm.request();
+                              await Permission.ignoreBatteryOptimizations
+                                  .request();
+                              await Permission.systemAlertWindow.request();
+                            },
+                            child: const Text(
+                              '🛠️ Fix Permissions',
+                              style: TextStyle(
+                                color: Color(0xFFE6EDF3),
+
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (kDebugMode)
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: Colors.red,
+                                  width: 2,
+                                ),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.zero,
+                                ),
+                              ),
+                              onPressed: () async {
+                                debugPrint(
+                                  'DEBUG: Settings -> DEBUG SHOW NOW pressed',
+                                );
+                                await NotificationService.showDebugNow(
+                                  key: 'debug_show_now',
+                                  title: 'DEBUG SHOW NOW',
+                                  body: 'If you see/hear this, show() works.',
+                                );
+                              },
+                              child: const Text(
+                                '🔔 DEBUG SHOW NOW',
+                                style: TextStyle(
+                                  color: Colors.red,
+
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                      if (_section == 4) ...[
+                        Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: const Color(0xFF314453),
+                              width: 1,
+                            ),
+                          ),
+                          child: SwitchListTile(
+                            value: _biometricEnabled,
+                            onChanged: !_biometricAvailable
+                                ? null
+                                : (v) async {
+                                    if (v) {
+                                      final ok =
+                                          await BiometricAuthService.authenticate();
+                                      if (!context.mounted) return;
+                                      if (!ok) {
+                                        ScaffoldMessenger.of(
                                           context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Biometric authentication failed.',
+                                            ),
+                                          ),
                                         );
-                                    if (!context.mounted) return;
-                                    if (!ok) {
-                                      await NotificationSettings.setEnabled(
-                                        false,
+                                        return;
+                                      }
+                                      await BiometricAuthService.setEnabled(
+                                        true,
                                       );
                                       if (!context.mounted) return;
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            l10n.settingsNotificationsDenied,
-                                          ),
-                                        ),
+                                      setState(() => _biometricEnabled = true);
+                                    } else {
+                                      await BiometricAuthService.setEnabled(
+                                        false,
                                       );
-                                      return;
+                                      await AuthCredentialsVault.clear();
+                                      if (!context.mounted) return;
+                                      setState(() => _biometricEnabled = false);
                                     }
-                                    await NotificationSettings.setEnabled(true);
-                                  } else {
-                                    await NotificationSettings.setEnabled(
-                                      false,
-                                    );
-                                  }
-                                },
-                                title: Text(
-                                  l10n.settingsNotificationsTitle,
-                                  style: const TextStyle(
-                                    color: Color(0xFFE6EDF3),
-
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.6,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  l10n.settingsNotificationsSubtitle,
-                                  style: const TextStyle(
-                                    color: Color(0xFF757575),
-
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                activeThumbColor: cyan,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            if (kDebugMode)
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(
-                                      color: Color(0xFF314453),
-                                      width: 1,
-                                    ),
-                                    shape: const RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.zero,
-                                    ),
-                                  ),
-                                  onPressed: () async {
-                                    final ok =
-                                        await NotificationService.requestPermissionIfNeeded(
-                                          context,
-                                        );
-                                    if (!context.mounted) return;
-                                    if (!ok) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            l10n.settingsNotificationsDenied,
-                                          ),
-                                        ),
-                                      );
-                                      return;
-                                    }
-                                    debugPrint(
-                                      '🛠️ DEBUG: Testing schedule for 5 seconds from now...',
-                                    );
-                                    final when = DateTime.now().add(
-                                      const Duration(seconds: 5),
-                                    );
-                                    await NotificationService.scheduleByKey(
-                                      key: 'test_notification_5s',
-                                      title:
-                                          VitalityNotificationCopy.buildTitle(
-                                            VitalityCalendarCategory.fuel,
-                                          ),
-                                      body:
-                                          '🍏 Vitality Test: Avocado - 1.0 piece',
-                                      whenLocal: when,
-                                      payload: {
-                                        'type': 'test',
-                                        'ts': DateTime.now().toIso8601String(),
-                                      },
-                                      alarmItemName: 'Avocado',
-                                      alarmAmount: '1.0',
-                                      alarmUnit: 'piece',
-                                    );
-                                    if (!context.mounted) return;
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Test notification scheduled (+5s)',
-                                        ),
-                                      ),
-                                    );
                                   },
-                                  child: const Text(
-                                    'TEST NOTIFICATION (+5s)',
-                                    style: TextStyle(
-                                      color: Color(0xFFE6EDF3),
-
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.6,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'SECURITY',
+                            title: Text(
+                              'Use Biometric Authentication',
                               style: const TextStyle(
-                                color: Color(0xFF8A9BAD),
+                                color: Color(0xFFE6EDF3),
 
-                                fontSize: 11,
-                                letterSpacing: 1.0,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: const Color(0xFF314453),
-                                  width: 1,
-                                ),
-                              ),
-                              child: SwitchListTile(
-                                value: _biometricEnabled,
-                                onChanged: !_biometricAvailable
-                                    ? null
-                                    : (v) async {
-                                        if (v) {
-                                          final ok =
-                                              await BiometricAuthService.authenticate();
-                                          if (!context.mounted) return;
-                                          if (!ok) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Biometric authentication failed.',
-                                                ),
-                                              ),
-                                            );
-                                            return;
-                                          }
-                                          await BiometricAuthService.setEnabled(
-                                            true,
-                                          );
-                                          if (!context.mounted) return;
-                                          setState(
-                                            () => _biometricEnabled = true,
-                                          );
-                                        } else {
-                                          await BiometricAuthService.setEnabled(
-                                            false,
-                                          );
-                                          await AuthCredentialsVault.clear();
-                                          if (!context.mounted) return;
-                                          setState(
-                                            () => _biometricEnabled = false,
-                                          );
-                                        }
-                                      },
-                                title: Text(
-                                  'Use Biometric Authentication',
-                                  style: const TextStyle(
-                                    color: Color(0xFFE6EDF3),
+                            subtitle: Text(
+                              _biometricAvailable
+                                  ? 'Unlock using fingerprint/face (requires you to log in once first).'
+                                  : 'Biometrics not available on this device.',
+                              style: const TextStyle(
+                                color: Color(0xFF757575),
 
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.6,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  _biometricAvailable
-                                      ? 'Unlock using fingerprint/face (requires you to log in once first).'
-                                      : 'Biometrics not available on this device.',
-                                  style: const TextStyle(
-                                    color: Color(0xFF757575),
+                                fontSize: 12,
+                              ),
+                            ),
+                            activeThumbColor: cyan,
+                          ),
+                        ),
+                      ],
+                      if (_section == 5) ...[
+                        Text(
+                          l10n.languageSectionTitle,
+                          style: const TextStyle(
+                            color: Color(0xFF8A9BAD),
 
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                activeThumbColor: cyan,
-                              ),
+                            fontSize: 11,
+                            letterSpacing: 1.0,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<AppLanguagePreference>(
+                          isExpanded: true,
+                          key: ValueKey(_selectedLanguage),
+                          initialValue: _selectedLanguage,
+                          decoration: _decoration(l10n.languageLabel),
+                          items: [
+                            DropdownMenuItem(
+                              value: AppLanguagePreference.system,
+                              child: Text(l10n.languageSystem),
                             ),
-                            const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: const Color(0xFF314453),
-                                  width: 1,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0xFF314453),
-                                    blurRadius: 12,
-                                  ),
-                                ],
-                              ),
-                              child: DefaultTextStyle(
-                                style: const TextStyle(
-                                  color: Color(0xFFE6EDF3),
-
-                                  letterSpacing: 0.6,
-                                ),
-                                child: Text(l10n.settingsUserProfileSection),
-                              ),
+                            DropdownMenuItem(
+                              value: AppLanguagePreference.english,
+                              child: Text(l10n.languageEnglish),
                             ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _heightCmController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              style: const TextStyle(fontFamily: 'monospace'),
-                              decoration: _decoration(
-                                _measurementSystem == MeasurementSystem.imperial
-                                    ? 'Height (in), optional'
-                                    : 'Height (cm), optional',
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _weightKgController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              style: const TextStyle(fontFamily: 'monospace'),
-                              decoration: _decoration(
-                                _measurementSystem == MeasurementSystem.imperial
-                                    ? l10n.settingsWeightLbsOptional
-                                    : l10n.settingsWeightKgOptional,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _ageController,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(fontFamily: 'monospace'),
-                              decoration: _decoration(l10n.settingsAgeOptional),
-                            ),
-                            const SizedBox(height: 16),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: const Color(0x44FFFFFF),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    l10n.settingsBmiHeading,
-                                    style: const TextStyle(
-                                      color: Color(0xFF757575),
-
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    bmi.value,
-                                    style: const TextStyle(
-                                      color: Color(0xFFE6EDF3),
-
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    bmi.category,
-                                    style: const TextStyle(
-                                      color: Color(0xFF9E9E9E),
-
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: const Color(0xFF314453),
-                                  width: 1,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0xFF314453),
-                                    blurRadius: 12,
-                                  ),
-                                ],
-                              ),
-                              child: DefaultTextStyle(
-                                style: const TextStyle(
-                                  color: Color(0xFFE6EDF3),
-
-                                  letterSpacing: 0.6,
-                                ),
-                                child: Text(l10n.settingsUserTargetsSection),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _proteinController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              style: const TextStyle(fontFamily: 'monospace'),
-                              decoration: _decoration(l10n.settingsProteinG),
-                              validator: (v) =>
-                                  double.tryParse((v ?? '').trim()) == null
-                                  ? l10n.number
-                                  : null,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _carbsController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              style: const TextStyle(fontFamily: 'monospace'),
-                              decoration: _decoration(l10n.settingsCarbsG),
-                              validator: (v) =>
-                                  double.tryParse((v ?? '').trim()) == null
-                                  ? l10n.number
-                                  : null,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _fatsController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              style: const TextStyle(fontFamily: 'monospace'),
-                              decoration: _decoration(l10n.settingsFatsG),
-                              validator: (v) =>
-                                  double.tryParse((v ?? '').trim()) == null
-                                  ? l10n.number
-                                  : null,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _caloriesController,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(fontFamily: 'monospace'),
-                              decoration: _decoration(l10n.settingsCalories),
-                              validator: (v) =>
-                                  int.tryParse((v ?? '').trim()) == null
-                                  ? l10n.number
-                                  : null,
+                            DropdownMenuItem(
+                              value: AppLanguagePreference.bulgarian,
+                              child: Text(l10n.languageBulgarian),
                             ),
                           ],
+                          onChanged: (v) async {
+                            if (v == null) return;
+                            setState(() => _selectedLanguage = v);
+                            await LocaleSettings.choose(v);
+                            if (!mounted) return;
+                            setState(() {});
+                          },
                         ),
-                      ),
-                    ),
-                  ],
+                        const SizedBox(height: 16),
+                        Text(
+                          l10n.settingsMeasurementSection,
+                          style: const TextStyle(
+                            color: Color(0xFF8A9BAD),
+
+                            fontSize: 11,
+                            letterSpacing: 1.0,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<MeasurementSystem>(
+                          isExpanded: true,
+                          initialValue: _measurementSystem,
+                          decoration: _decoration(
+                            l10n.settingsMeasurementSystem,
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: MeasurementSystem.metric,
+                              child: Text(l10n.settingsMetric),
+                            ),
+                            DropdownMenuItem(
+                              value: MeasurementSystem.imperial,
+                              child: Text(l10n.settingsImperial),
+                            ),
+                          ],
+                          onChanged: (v) async {
+                            final next = v ?? MeasurementSystem.metric;
+                            await MeasurementSettings.setSystem(next);
+                            if (!mounted) return;
+                            setState(() => _measurementSystem = next);
+                          },
+                        ),
+                      ],
+                      if (_section == 6) ...[
+                        CyberProductCard(
+                          child: ListTile(
+                            leading: const Icon(Icons.person_outline),
+                            title: Text(_client.auth.currentUser?.email ?? ''),
+                            subtitle: Text(
+                              t('Signed-in account', 'Активен профил'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(l10n.disclaimer, style: disclaimerStyle),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

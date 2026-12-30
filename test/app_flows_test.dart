@@ -143,12 +143,14 @@ void main() {
     );
     await AppHarness.start(t, size: tall);
     Future<void> open() async {
-      t.state<NavigatorState>(find.byType(Navigator).first).push(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              MealPhotoScreen(canLogAsEaten: true, initialPhoto: photo),
-        ),
-      );
+      t
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  MealPhotoScreen(canLogAsEaten: true, initialPhoto: photo),
+            ),
+          );
       await AppHarness.settle(t);
     }
 
@@ -327,10 +329,18 @@ void main() {
   testWidgets('settings: profile and targets are saved', (t) async {
     await AppHarness.start(t, size: tall);
     await more(t, Icons.settings_outlined);
+    await AppHarness.tap(t, find.text('USER PROFILE / METRICS'));
     for (final (l, v) in [
       ('Height (cm), optional', '178'),
       ('Weight (kg), optional', '74,5'),
       ('Age, optional', '40'),
+    ]) {
+      await type(t, field(l), v);
+    }
+    await AppHarness.tap(t, find.text('SAVE CONFIG'));
+    await AppHarness.tap(t, find.byIcon(Icons.arrow_back).first);
+    await AppHarness.tap(t, find.text('USER TARGETS'));
+    for (final (l, v) in [
       ('Protein (g)', '120'),
       ('Carbs (g)', '200'),
       ('Fats (g)', '70'),
@@ -421,11 +431,11 @@ void main() {
     final fields = find.byType(TextField);
     await t.enterText(fields.at(0), AppHarness.alice);
     await t.enterText(fields.at(1), 'not-the-password');
-    await AppHarness.tap(t, find.text('LOG IN').last);
+    await AppHarness.tap(t, find.text('Sign in').last);
     expect(find.byType(NavigationDestination), findsNothing);
     expect(find.textContaining('redentials'), findsWidgets);
     await t.enterText(fields.at(1), FakeSupabase.password);
-    await AppHarness.tap(t, find.text('LOG IN').last);
+    await AppHarness.tap(t, find.text('Sign in').last);
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 300)),
     );

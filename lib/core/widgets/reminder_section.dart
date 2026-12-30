@@ -1,3 +1,5 @@
+import 'cyber_panel.dart';
+import 'cyber_ui.dart';
 import 'package:flutter/material.dart';
 
 enum ReminderMode { atConsumptionTime, minutesBefore }
@@ -14,9 +16,9 @@ class ReminderState {
   });
 
   const ReminderState.disabled()
-      : enabled = false,
-        mode = ReminderMode.atConsumptionTime,
-        offsetMinutes = 0;
+    : enabled = false,
+      mode = ReminderMode.atConsumptionTime,
+      offsetMinutes = 0;
 
   ReminderState copyWith({
     bool? enabled,
@@ -57,8 +59,8 @@ class _ReminderSectionState extends State<ReminderSection> {
       text: widget.state.offsetMinutes > 0
           ? widget.state.offsetMinutes.toString()
           : (widget.allowedOffsets.isNotEmpty
-              ? widget.allowedOffsets.first.toString()
-              : '30'),
+                ? widget.allowedOffsets.first.toString()
+                : '30'),
     );
   }
 
@@ -99,137 +101,140 @@ class _ReminderSectionState extends State<ReminderSection> {
     final onChanged = widget.onChanged;
     final allowedOffsets = widget.allowedOffsets;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'REMINDER',
-                style: TextStyle(
-                  color: Color(0x8800F3FF),
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                  letterSpacing: 1.0,
-                  fontWeight: FontWeight.w800,
+    return CyberPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  cyberTr(context, 'Reminder', 'Напомняне'),
+                  style: const TextStyle(
+                    color: Color(0xFF8A9BAD),
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    letterSpacing: 1.0,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-            Switch(
-              value: state.enabled,
-              activeThumbColor: cyan,
-              onChanged: (v) {
-                final next = state.copyWith(
-                  enabled: v,
-                  offsetMinutes: v
-                      ? (state.offsetMinutes > 0
-                          ? state.offsetMinutes
-                          : (allowedOffsets.isNotEmpty
-                              ? allowedOffsets.first
-                              : 30))
-                      : 0,
-                );
-                onChanged(next);
-              },
-            ),
-          ],
-        ),
-        if (!state.enabled) const SizedBox.shrink() else ...[
-          const SizedBox(height: 8),
-          SegmentedButton<ReminderMode>(
-            segments: const [
-              ButtonSegment(
-                value: ReminderMode.atConsumptionTime,
-                label: Text('At consumption time'),
-              ),
-              ButtonSegment(
-                value: ReminderMode.minutesBefore,
-                label: Text('Minutes before'),
+              Switch(
+                value: state.enabled,
+                activeThumbColor: cyan,
+                onChanged: (v) {
+                  final next = state.copyWith(
+                    enabled: v,
+                    offsetMinutes: v
+                        ? (state.offsetMinutes > 0
+                              ? state.offsetMinutes
+                              : (allowedOffsets.isNotEmpty
+                                    ? allowedOffsets.first
+                                    : 30))
+                        : 0,
+                  );
+                  onChanged(next);
+                },
               ),
             ],
-            selected: {state.mode},
-            onSelectionChanged: (s) {
-              if (s.isEmpty) return;
-              onChanged(state.copyWith(mode: s.first));
-            },
-            style: ButtonStyle(
-              foregroundColor: WidgetStateProperty.all(cyan),
-              textStyle: WidgetStateProperty.all(
-                const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                ),
-              ),
-              side: WidgetStateProperty.all(
-                const BorderSide(color: cyan, width: 1),
-              ),
-              shape: WidgetStateProperty.all(
-                const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-              ),
-            ),
-            showSelectedIcon: false,
           ),
-          if (state.mode == ReminderMode.minutesBefore) ...[
-            const SizedBox(height: 10),
-            TextField(
-              controller: _minutesCtrl,
-              keyboardType: TextInputType.number,
-              style: const TextStyle(color: cyan, fontFamily: 'monospace'),
-              onChanged: (_) {
-                final mins = _parseMinutesOrFallback();
-                onChanged(state.copyWith(offsetMinutes: mins));
-              },
-              decoration: const InputDecoration(
-                labelText: 'Offset',
-                labelStyle: TextStyle(color: cyan, fontFamily: 'monospace'),
-                suffixText: 'minutes',
-                suffixStyle: TextStyle(color: Color(0xFF757575)),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.zero,
-                  borderSide: BorderSide(color: cyan, width: 1),
+          if (!state.enabled)
+            const SizedBox.shrink()
+          else ...[
+            const SizedBox(height: 8),
+            SegmentedButton<ReminderMode>(
+              segments: const [
+                ButtonSegment(
+                  value: ReminderMode.atConsumptionTime,
+                  label: Text('At consumption time'),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.zero,
-                  borderSide: BorderSide(color: cyan, width: 1.5),
+                ButtonSegment(
+                  value: ReminderMode.minutesBefore,
+                  label: Text('Minutes before'),
+                ),
+              ],
+              selected: {state.mode},
+              onSelectionChanged: (s) {
+                if (s.isEmpty) return;
+                onChanged(state.copyWith(mode: s.first));
+              },
+              style: ButtonStyle(
+                foregroundColor: WidgetStateProperty.all(cyan),
+                textStyle: WidgetStateProperty.all(
+                  const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                side: WidgetStateProperty.all(
+                  const BorderSide(color: cyan, width: 1),
+                ),
+                shape: WidgetStateProperty.all(
+                  const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                 ),
               ),
+              showSelectedIcon: false,
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final m in allowedOffsets)
-                  ActionChip(
-                    label: Text(
-                      '$m',
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
-                        color: cyan,
-                        fontSize: 11,
-                      ),
-                    ),
-                    backgroundColor: const Color(0xFF050510),
-                    side: const BorderSide(color: cyan, width: 1),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.zero,
-                    ),
-                    onPressed: () {
-                      _minutesCtrl.text = '$m';
-                      onChanged(state.copyWith(offsetMinutes: m));
-                    },
+            if (state.mode == ReminderMode.minutesBefore) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _minutesCtrl,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: cyan, fontFamily: 'monospace'),
+                onChanged: (_) {
+                  final mins = _parseMinutesOrFallback();
+                  onChanged(state.copyWith(offsetMinutes: mins));
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Offset',
+                  labelStyle: TextStyle(color: cyan, fontFamily: 'monospace'),
+                  suffixText: 'minutes',
+                  suffixStyle: TextStyle(color: Color(0xFF757575)),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.zero,
+                    borderSide: BorderSide(color: cyan, width: 1),
                   ),
-              ],
-            ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.zero,
+                    borderSide: BorderSide(color: cyan, width: 1.5),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final m in allowedOffsets)
+                    ActionChip(
+                      label: Text(
+                        '$m',
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: cyan,
+                          fontSize: 11,
+                        ),
+                      ),
+                      backgroundColor: const Color(0xFF050510),
+                      side: const BorderSide(color: cyan, width: 1),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.zero,
+                      ),
+                      onPressed: () {
+                        _minutesCtrl.text = '$m';
+                        onChanged(state.copyWith(offsetMinutes: m));
+                      },
+                    ),
+                ],
+              ),
+            ],
           ],
         ],
-      ],
+      ),
     );
   }
 }
-

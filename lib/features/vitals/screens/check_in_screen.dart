@@ -1,3 +1,4 @@
+import '../../../core/widgets/cyber_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -881,8 +882,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
   }
 
   Future<void> _addNewFeelFlow() async {
-    final loc = AppLocalizations.of(context)!;
     const bg = Color(0xFF070B12);
+    final loc = AppLocalizations.of(context)!;
     const cyan = Color(0xFF00E5E8);
     final ctrl = TextEditingController();
     final name = await showDialog<String?>(
@@ -1124,9 +1125,8 @@ class _CheckInDialogState extends State<_CheckInDialog> {
     final timeLabel =
         '${_createdAtLocal.hour.toString().padLeft(2, '0')}:${_createdAtLocal.minute.toString().padLeft(2, '0')}';
 
-    return AlertDialog(
-      backgroundColor: bg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+    return CyberDialog(
+      fullScreenOnMobile: true,
       title: Text(
         loc.checkInDialogTitle,
         style: const TextStyle(
@@ -1412,7 +1412,12 @@ class _CheckInDialogState extends State<_CheckInDialog> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(null),
           child: Text(loc.cancel),
         ),
-        TextButton(onPressed: _saving ? null : _save, child: Text(loc.save)),
+        CyberButton(
+          label: loc.save,
+          onPressed: _save,
+          busy: _saving,
+          icon: Icons.check,
+        ),
       ],
     );
   }
