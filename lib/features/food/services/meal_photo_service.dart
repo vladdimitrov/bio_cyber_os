@@ -205,16 +205,18 @@ class MealPhotoException implements Exception {
 }
 
 /// The names the server function accepts.
-enum MealPhotoModel { haiku, opus }
+enum MealPhotoModel { opus, haiku }
 
 class MealPhotoService {
   MealPhotoService._();
 
   static const _modelKey = 'meal_photo_model';
 
+  /// Opus unless the user chose otherwise: in a real trial Haiku took coffee
+  /// for soy sauce.
   static Future<MealPhotoModel> loadModel() async {
     final name = (await SharedPreferences.getInstance()).getString(_modelKey);
-    return MealPhotoModel.values.asNameMap()[name] ?? MealPhotoModel.haiku;
+    return MealPhotoModel.values.asNameMap()[name] ?? MealPhotoModel.opus;
   }
 
   static Future<void> saveModel(MealPhotoModel model) async {

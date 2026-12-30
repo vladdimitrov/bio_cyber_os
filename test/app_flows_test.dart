@@ -166,20 +166,20 @@ void main() {
 
     await open();
     await analyze();
-    expect(sent, ['haiku']);
-    expect(find.text('Recognized with: Haiku – low cost'), findsOneWidget);
+    expect(sent, ['opus']);
+    expect(find.text('Recognized with: Opus – more accurate'), findsOneWidget);
     expect(find.text(again), findsNothing);
 
-    await AppHarness.tap(t, find.text('Haiku – low cost'));
-    await AppHarness.tap(t, find.text('Opus – more accurate').last);
+    await AppHarness.tap(t, find.text('Opus – more accurate'));
+    await AppHarness.tap(t, find.text('Haiku – low cost').last);
     await analyze();
-    expect(sent, ['haiku', 'opus']);
-    expect(find.text('Recognized with: Opus – more accurate'), findsOneWidget);
+    expect(sent, ['opus', 'haiku']);
+    expect(find.text('Recognized with: Haiku – low cost'), findsOneWidget);
 
     t.state<NavigatorState>(find.byType(Navigator).first).pop();
     await AppHarness.settle(t);
     await open();
-    expect(find.text('Opus – more accurate'), findsOneWidget);
+    expect(find.text('Haiku – low cost'), findsOneWidget);
     await AppHarness.stop(t);
   });
 
