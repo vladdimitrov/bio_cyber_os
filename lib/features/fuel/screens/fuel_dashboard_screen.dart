@@ -1,3 +1,4 @@
+import '../../../core/services/food_illustration.dart';
 import '../../../core/services/open_food_facts_service.dart';
 import '../../../core/services/product_photo.dart';
 import '../../../core/widgets/product_photo.dart';
@@ -2553,7 +2554,7 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
           .limit(500);
       final recipesData = await _client
           .from('recipes')
-          .select('id,name')
+          .select()
           .order('name')
           .limit(500);
       if (!mounted || rid != _requestId) return;
@@ -2589,6 +2590,13 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
             id: (r['id'] ?? '').toString(),
             name: (r['name'] ?? '').toString(),
             type: _FoodType.ingredient,
+            photoUrl: catalogPhotoUrl(r['image_url']),
+            photoPath: r['photo_path']?.toString(),
+            illustrationIndex: foodIllustrationIndex(
+              name: r['name'],
+              barcode: r['barcode'],
+              brand: r['brand'],
+            ),
             proteinPer100g: asDouble(r['protein_per_100g']),
             carbsPer100g: asDouble(r['carbs_per_100g']),
             fatPer100g: asDouble(r['fat_per_100g']),
@@ -2604,6 +2612,8 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
             id: (r['id'] ?? '').toString(),
             name: (r['name'] ?? '').toString(),
             type: _FoodType.recipe,
+            photoUrl: catalogPhotoUrl(r['image_url']),
+            photoPath: r['photo_path']?.toString(),
           ),
         ),
       ];
@@ -3133,11 +3143,13 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                     itemBuilder: (context, index) {
                       final item = _results[index];
                       return ListTile(
-                        leading: Icon(
-                          item.type == _FoodType.ingredient
+                        leading: ProductPhoto(
+                          url: item.photoUrl,
+                          path: item.photoPath,
+                          foodIllustrationIndex: item.illustrationIndex,
+                          fallback: item.type == _FoodType.ingredient
                               ? Icons.egg
                               : Icons.outdoor_grill,
-                          color: cyan,
                         ),
                         title: RichText(
                           text: TextSpan(
@@ -3160,6 +3172,17 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                                 fontSize: 12,
                               ),
                             ),
+                            if (item.illustrationIndex != null &&
+                                item.photoUrl == null &&
+                                (item.photoPath ?? '').isEmpty)
+                              Text(
+                                cyberTr(
+                                  context,
+                                  'AI illustration',
+                                  'AI илюстрация',
+                                ),
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
                             if (item.showsDietBadges) ...[
                               const SizedBox(height: 4),
                               DietIndicatorBadges(
@@ -3439,6 +3462,8 @@ class _FoodPick {
   final int? glycemicIndex;
   final int allergenLevel;
   final bool isEstimated;
+  final String? photoUrl, photoPath;
+  final int? illustrationIndex;
 
   const _FoodPick({
     required this.id,
@@ -3452,6 +3477,9 @@ class _FoodPick {
     this.glycemicIndex,
     this.allergenLevel = 1,
     this.isEstimated = false,
+    this.photoUrl,
+    this.photoPath,
+    this.illustrationIndex,
   });
 
   bool get showsDietBadges => type == _FoodType.ingredient;
@@ -3494,6 +3522,13 @@ _FoodPick _foodPickFromIngredientRow(Map<String, dynamic> r) {
     id: (r['id'] ?? '').toString(),
     name: (r['name'] ?? '').toString(),
     type: _FoodType.ingredient,
+    photoUrl: catalogPhotoUrl(r['image_url']),
+    photoPath: r['photo_path']?.toString(),
+    illustrationIndex: foodIllustrationIndex(
+      name: r['name'],
+      barcode: r['barcode'],
+      brand: r['brand'],
+    ),
     proteinPer100g: asDouble(r['protein_per_100g']),
     carbsPer100g: asDouble(r['carbs_per_100g']),
     fatPer100g: asDouble(r['fat_per_100g']),

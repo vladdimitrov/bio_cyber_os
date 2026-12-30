@@ -1,3 +1,4 @@
+import '../../../core/services/food_illustration.dart';
 import '../../../core/services/product_photo.dart';
 import '../../../core/widgets/product_photo.dart';
 import '../../../core/widgets/cyber_ui.dart';
@@ -1152,6 +1153,11 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                       url: catalogPhotoUrl(r['image_url']),
                       path: r['photo_path']?.toString(),
                       fallback: Icons.restaurant_outlined,
+                      foodIllustrationIndex: foodIllustrationIndex(
+                        name: name,
+                        barcode: r['barcode'],
+                        brand: r['brand'],
+                      ),
                     ),
                     title: Text(
                       name,
@@ -1165,7 +1171,30 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SizedBox(height: 4),
-                        _ownershipBadge(ownerId),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _ownershipBadge(ownerId),
+                            if (catalogPhotoUrl(r['image_url']) == null &&
+                                (r['photo_path']?.toString().trim() ?? '')
+                                    .isEmpty &&
+                                foodIllustrationIndex(
+                                      name: name,
+                                      barcode: r['barcode'],
+                                      brand: r['brand'],
+                                    ) !=
+                                    null)
+                              CyberStatusChip(
+                                label: cyberTr(
+                                  context,
+                                  'AI image',
+                                  'AI изображение',
+                                ),
+                                color: Theme.of(context).colorScheme.secondary,
+                              ),
+                          ],
+                        ),
                         const SizedBox(height: 6),
                         Text(
                           MacroDisplay.macroLine(

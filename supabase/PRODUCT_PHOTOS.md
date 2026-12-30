@@ -8,3 +8,7 @@ Before deploying this client, apply `supabase/migrations/20261229220000_product_
 - No existing catalog rows are rewritten or bulk-enriched, and the migration does not fetch files. Existing records can be edited to add a photo. Owner files may remain if cleanup fails; the project administrator can audit orphaned objects against the four tables.
 
 Test the migration in staging first, then verify both a barcode product with a catalog photo and an uploaded personal photo. Verify access from a second account is denied, and test camera/gallery permissions on Android/iOS.
+
+## Generated food illustrations
+
+The two bundled 4×4 image atlases provide 32 AI-generated generic food illustrations. Exact Bulgarian/English names are mapped in the client. A real or private photo takes priority; branded/barcoded items, unmatched food names, recipes, drugs and supplements are never assigned a generated image. Illustrations are labeled and are not written to the database.

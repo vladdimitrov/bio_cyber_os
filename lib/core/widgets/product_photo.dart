@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/product_photo.dart';
 import '../services/open_food_facts_service.dart';
 import 'cyber_ui.dart';
+import 'food_illustration.dart';
 
 class ProductPhoto extends StatefulWidget {
   const ProductPhoto({
@@ -15,12 +16,14 @@ class ProductPhoto extends StatefulWidget {
     this.size = 48,
     this.fallback = Icons.inventory_2_outlined,
     this.showSource = false,
+    this.foodIllustrationIndex,
   });
   final String? url, path;
   final Uint8List? bytes;
   final double size;
   final IconData fallback;
   final bool showSource;
+  final int? foodIllustrationIndex;
 
   @override
   State<ProductPhoto> createState() => _ProductPhotoState();
@@ -78,7 +81,18 @@ class _ProductPhotoState extends State<ProductPhoto> {
           );
     final bytes = widget.bytes;
     final remote = catalogPhotoUrl(widget.url);
-    final image = bytes != null
+    final generated =
+        bytes == null &&
+        (widget.path ?? '').isEmpty &&
+        remote == null &&
+        widget.foodIllustrationIndex != null;
+    final image = generated
+        ? FoodIllustration(
+            index: widget.foodIllustrationIndex!,
+            size: widget.size,
+            fallback: fallback(),
+          )
+        : bytes != null
         ? Image.memory(
             bytes,
             fit: BoxFit.contain,
@@ -99,6 +113,16 @@ class _ProductPhotoState extends State<ProductPhoto> {
       ),
     );
     if (!widget.showSource) {
+      if (generated) {
+        return Tooltip(
+          message: cyberTr(
+            context,
+            'AI illustration, not a product photo',
+            'AI илюстрация, не продуктова снимка',
+          ),
+          child: thumbnail,
+        );
+      }
       return remote == null
           ? thumbnail
           : Tooltip(message: 'Photo: Open Food Facts', child: thumbnail);

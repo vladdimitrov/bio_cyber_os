@@ -82,6 +82,8 @@ flutter:
   assets:
     - assets/images/heart_logo_transparent.png
     - assets/images/andr_ico.png
+    - assets/images/food_illustrations_atlas.png
+    - assets/images/food_illustrations_atlas_2.png
 
 flutter_launcher_icons:
   android: true
@@ -91,3 +93,4 @@ flutter_launcher_icons:
   adaptive_icon_foreground: "assets/images/andr_ico.png"
   # Padding (%) around foreground so artwork sits in Android adaptive-icon safe zone (~66% viewport).
   adaptive_icon_foreground_inset: 26
+
