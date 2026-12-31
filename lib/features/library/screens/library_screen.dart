@@ -1172,30 +1172,7 @@ class _IngredientsTabState extends State<_IngredientsTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            _ownershipBadge(ownerId),
-                            if (catalogPhotoUrl(r['image_url']) == null &&
-                                (r['photo_path']?.toString().trim() ?? '')
-                                    .isEmpty &&
-                                foodIllustrationIndex(
-                                      name: name,
-                                      barcode: r['barcode'],
-                                      brand: r['brand'],
-                                    ) !=
-                                    null)
-                              CyberStatusChip(
-                                label: cyberTr(
-                                  context,
-                                  'AI image',
-                                  'AI изображение',
-                                ),
-                                color: Theme.of(context).colorScheme.secondary,
-                              ),
-                          ],
-                        ),
+                        _ownershipBadge(ownerId),
                         const SizedBox(height: 6),
                         Text(
                           MacroDisplay.macroLine(

@@ -3074,17 +3074,6 @@ class _FoodLogSheetState extends State<_FoodLogSheet> {
                                 fontSize: 12,
                               ),
                             ),
-                            if (item.illustrationIndex != null &&
-                                item.photoUrl == null &&
-                                (item.photoPath ?? '').isEmpty)
-                              Text(
-                                cyberTr(
-                                  context,
-                                  'AI illustration',
-                                  'AI илюстрация',
-                                ),
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
                             if (item.showsDietBadges) ...[
                               const SizedBox(height: 4),
                               DietIndicatorBadges(
